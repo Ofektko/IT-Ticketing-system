@@ -14,7 +14,6 @@ const KIND_LABEL: Record<string, string> = {
   transfer: "העברה בין צוותים",
   cancel: "ביטול (נשלח לפונה)",
   reopen: "הפונה פתח מחדש",
-  feedback: "משוב מהפונה",
   email: "תקלת מייל",
 };
 const KIND_STYLE: Record<string, string> = {
@@ -23,13 +22,12 @@ const KIND_STYLE: Record<string, string> = {
   transfer: "border-violet-200 bg-violet-50",
   cancel: "border-slate-300 bg-slate-100",
   reopen: "border-orange-200 bg-orange-50",
-  feedback: "border-green-200 bg-green-50",
   email: "border-red-200 bg-red-50",
 };
 const SYSTEM_KINDS = ["status", "assign", "urgency"];
 
 export default async function TicketPage({ params, searchParams }: PageProps<"/admin/tickets/[id]">) {
-  await requireStaff();
+  const staff = await requireStaff();
   const id = Number((await params).id);
   if (!Number.isInteger(id)) notFound();
   const { error: errorMsg } = await searchParams;
@@ -46,6 +44,12 @@ export default async function TicketPage({ params, searchParams }: PageProps<"/a
     supabase.from("teams").select("slug, name").order("slug"),
   ]);
   if (!t) notFound();
+
+  // Requester rating – managers only (RLS returns nothing to technicians anyway).
+  const { data: feedback } =
+    staff.role === "manager"
+      ? await supabase.from("ticket_feedback").select("rating, comment, created_at").eq("ticket_id", id).maybeSingle()
+      : { data: null };
 
   let attachmentUrl: string | null = null;
   if (t.attachment_path) {
@@ -99,7 +103,7 @@ export default async function TicketPage({ params, searchParams }: PageProps<"/a
               {events?.map((e) => {
                 const author =
                   (e.technicians as unknown as { full_name: string } | null)?.full_name ??
-                  (["reopen", "feedback"].includes(e.kind) ? t.requester_name : "מערכת");
+                  (e.kind === "reopen" ? t.requester_name : "מערכת");
                 if (SYSTEM_KINDS.includes(e.kind)) {
                   return (
                     <li key={e.id} className="text-xs text-slate-500">
@@ -205,6 +209,15 @@ export default async function TicketPage({ params, searchParams }: PageProps<"/a
             </details>
           )}
 
+          {feedback && (
+            <div className="card space-y-1 border-amber-200 bg-amber-50 text-sm">
+              <h2 className="font-semibold">משוב הפונה <span className="text-xs font-normal text-slate-500">(גלוי למנהלים בלבד)</span></h2>
+              <p className="text-xl text-amber-500">{"★".repeat(feedback.rating)}<span className="text-slate-300">{"★".repeat(5 - feedback.rating)}</span></p>
+              {feedback.comment && <p className="whitespace-pre-wrap">{feedback.comment}</p>}
+              <p className="text-xs text-slate-500">{formatDate(feedback.created_at)}</p>
+            </div>
+          )}
+
           <div className="card space-y-2 text-sm">
             <h2 className="font-semibold">פרטי הפונה</h2>
             <Row k="שם מלא" v={t.requester_name} />
@@ -214,7 +227,6 @@ export default async function TicketPage({ params, searchParams }: PageProps<"/a
             <Row k="חדר / אזור" v={t.room} />
             <Row k="תגובה ראשונה" v={formatDate(t.first_response_at)} />
             <Row k="טופלה" v={formatDate(t.resolved_at)} />
-            {t.rating && <Row k="דירוג" v={`${"★".repeat(t.rating)} (${t.rating}/5)`} />}
             {!t.requester_email && (
               <p className="rounded bg-amber-50 p-2 text-xs text-amber-900">הפונה לא השאיר מייל – הודעות סיום/ביטול לא יישלחו.</p>
             )}

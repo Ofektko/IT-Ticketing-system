@@ -14,7 +14,7 @@ const NOTE_KINDS = ["note", "reply", "transfer", "cancel", "reopen"];
 
 type Stats = {
   open: number; new: number; critical_open: number; today: number;
-  resolved_7d: number; avg_resolve_hours: number | null; avg_rating: number | null;
+  resolved_7d: number; avg_resolve_hours: number | null;
 };
 
 export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
@@ -26,7 +26,8 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
   const { data: teams } = await supabase.from("teams").select("slug, name").order("slug");
   const teamNames = Object.fromEntries((teams ?? []).map((t) => [t.slug, t.name]));
 
-  const team = one("team") || staff.team; // default: my team's queue
+  const isManager = staff.role === "manager";
+  const team = one("team") || staff.team || "all"; // default: my team's queue
   const status = one("status") || "open";
   const category = one("category");
   const floor = one("floor");
@@ -60,12 +61,16 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
     .order("created_at", { ascending: false })
     .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
 
-  const [{ data: tickets, count, error }, { data: statsRaw }] = await Promise.all([
+  const pTeam = team === "all" ? null : team;
+  const [{ data: tickets, count, error }, { data: statsRaw }, { data: fbRaw }] = await Promise.all([
     query,
-    supabase.rpc("ticket_stats", { p_team: team === "all" ? null : team }),
+    supabase.rpc("ticket_stats", { p_team: pTeam }),
+    // Ratings are managers-only (also enforced by RLS on ticket_feedback).
+    isManager ? supabase.rpc("feedback_stats", { p_team: pTeam }) : Promise.resolve({ data: null }),
   ]);
   if (error) throw error;
   const stats = statsRaw as Stats | null;
+  const fb = fbRaw as { avg_rating: number | null; count: number } | null;
 
   // Latest note per ticket for the "הערות" column (one query for the whole page).
   const latestNote = new Map<number, string>();
@@ -103,14 +108,16 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
       </nav>
 
       {stats && (
-        <section className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
+        <section className={`grid grid-cols-2 gap-3 md:grid-cols-4 ${isManager ? "xl:grid-cols-7" : "xl:grid-cols-6"}`}>
           <Stat label="פניות פתוחות" value={stats.open} />
           <Stat label="חדשות (לא טופלו)" value={stats.new} highlight={stats.new > 0} />
           <Stat label="קריטיות פתוחות" value={stats.critical_open} danger={stats.critical_open > 0} />
           <Stat label="נפתחו היום" value={stats.today} />
           <Stat label="טופלו ב-7 ימים" value={stats.resolved_7d} />
           <Stat label="זמן טיפול ממוצע (30 י')" value={stats.avg_resolve_hours != null ? `${stats.avg_resolve_hours} ש'` : "—"} />
-          <Stat label="דירוג ממוצע (30 י')" value={stats.avg_rating != null ? `${stats.avg_rating} ★` : "—"} />
+          {isManager && (
+            <Stat label={`דירוג ממוצע (30 י', ${fb?.count ?? 0} דירוגים) · מנהלים`} value={fb?.avg_rating != null ? `${fb.avg_rating} ★` : "—"} />
+          )}
         </section>
       )}
 

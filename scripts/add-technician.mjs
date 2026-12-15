@@ -1,11 +1,18 @@
-// Creates (or updates) a technician login.
-// Usage: npm run add-tech -- <email> <password> "<full name>" <team> [admin|tech]
-//   team = team slug, e.g. bolt | cliff
+// Creates (or updates) a staff login.
+// Usage: npm run add-tech -- <email> <password> "<full name>" <team|-> [tech|manager]
+//   team    = team slug (bolt | cliff), or "-" for a manager without a team
+//   manager = can see requester ratings/feedback and the analytics dashboard
 import { createClient } from "@supabase/supabase-js";
 
-const [email, password, fullName, team, role = "tech"] = process.argv.slice(2);
-if (!email || !password || !fullName || !team) {
-  console.error('Usage: npm run add-tech -- <email> <password> "<full name>" <team> [admin|tech]');
+const [email, password, fullName, teamArg, role = "tech"] = process.argv.slice(2);
+const USAGE = 'Usage: npm run add-tech -- <email> <password> "<full name>" <team|-> [tech|manager]';
+if (!email || !password || !fullName || !teamArg || !["tech", "manager"].includes(role)) {
+  console.error(USAGE);
+  process.exit(1);
+}
+const team = teamArg === "-" ? null : teamArg;
+if (!team && role !== "manager") {
+  console.error("A technician must belong to a team.");
   process.exit(1);
 }
 if (password.length < 10) {
@@ -17,7 +24,9 @@ const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABA
   auth: { persistSession: false, autoRefreshToken: false },
 });
 
-const { data: teamRow } = await db.from("teams").select("slug").eq("slug", team).maybeSingle();
+const { data: teamRow } = team
+  ? await db.from("teams").select("slug").eq("slug", team).maybeSingle()
+  : { data: { slug: null } };
 if (!teamRow) {
   const { data: all } = await db.from("teams").select("slug");
   console.error(`Unknown team "${team}". Available: ${all?.map((t) => t.slug).join(", ")}`);
@@ -42,4 +51,4 @@ const { error: upsertErr } = await db
   .upsert({ id: userId, email: email.toLowerCase(), full_name: fullName, team, role, active: true });
 if (upsertErr) throw upsertErr;
 
-console.log(`✓ Technician ready: ${fullName} <${email}> – team ${team} (${role})`);
+console.log(`✓ Staff ready: ${fullName} <${email}> – team ${team ?? "(none)"} (${role})`);

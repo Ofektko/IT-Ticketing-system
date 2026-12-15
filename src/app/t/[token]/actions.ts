@@ -11,7 +11,7 @@ async function findTicket(token: string) {
   if (!UUID.test(token)) return null;
   const { data } = await createAdminClient()
     .from("tickets")
-    .select("id, status, rating, team")
+    .select("id, status, team")
     .eq("tracking_token", token)
     .maybeSingle();
   return data;
@@ -24,19 +24,13 @@ export async function submitFeedback(token: string, formData: FormData) {
     rating: formData.get("rating"),
     feedback: formData.get("feedback") ?? undefined,
   });
-  if (!t || t.status !== "resolved" || t.rating || !parsed.success) redirect(`/t/${token}`);
+  if (!t || t.status !== "resolved" || !parsed.success) redirect(`/t/${token}`);
 
-  const db = createAdminClient();
-  const feedback = parsed.data.feedback || null;
-  await db
-    .from("tickets")
-    .update({ rating: parsed.data.rating, feedback, rated_at: new Date().toISOString() })
-    .eq("id", t.id);
-  await db.from("ticket_events").insert({
-    ticket_id: t.id,
-    kind: "feedback",
-    body: `דירוג: ${"★".repeat(parsed.data.rating)} (${parsed.data.rating}/5)${feedback ? `\n${feedback}` : ""}`,
-  });
+  // Stored in ticket_feedback, which only managers can read (RLS). Not added to the
+  // ticket timeline, so technicians never see ratings. Primary key ⇒ one rating per ticket.
+  await createAdminClient()
+    .from("ticket_feedback")
+    .insert({ ticket_id: t.id, rating: parsed.data.rating, comment: parsed.data.feedback || null });
   redirect(`/t/${token}?done=feedback`);
 }
 

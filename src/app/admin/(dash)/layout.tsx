@@ -15,6 +15,7 @@ export default async function DashLayout({ children }: LayoutProps<"/admin">) {
           </Link>
           <div className="flex items-center gap-3 text-sm">
             <span className="text-slate-600">{staff.full_name}</span>
+            {staff.role === "manager" && <span className="badge bg-amber-100 text-amber-800">מנהל</span>}
             <form action={signOut}>
               <button className="btn-secondary py-1.5">יציאה</button>
             </form>

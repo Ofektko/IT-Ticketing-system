@@ -18,7 +18,7 @@ export default async function TrackPage({ params, searchParams }: PageProps<"/t/
   // Only safe, non-internal fields are selected for the public page.
   const { data: t } = await db
     .from("tickets")
-    .select("id, category, category_other, floor, room, status, cancel_reason, rating, created_at, updated_at")
+    .select("id, category, category_other, floor, room, status, cancel_reason, created_at, updated_at")
     .eq("tracking_token", token)
     .maybeSingle();
   if (!t) notFound();
@@ -29,6 +29,13 @@ export default async function TrackPage({ params, searchParams }: PageProps<"/t/
     .eq("ticket_id", t.id)
     .eq("is_public", true)
     .order("created_at");
+
+  const { data: myFeedback } = await db
+    .from("ticket_feedback")
+    .select("rating")
+    .eq("ticket_id", t.id)
+    .maybeSingle();
+  const rating = myFeedback?.rating ?? null;
 
   const status = t.status as Status;
   const stepIndex = status === "waiting" ? 1 : status === "cancelled" ? -1 : STEPS.indexOf(status);
@@ -101,7 +108,7 @@ export default async function TrackPage({ params, searchParams }: PageProps<"/t/
         </section>
       </div>
 
-      {status === "resolved" && !t.rating && (
+      {status === "resolved" && !rating && (
         <form id="feedback" action={submitFeedback.bind(null, token)} className="card mt-6 space-y-4">
           <div>
             <h2 className="text-lg font-bold">שמחנו לטפל בפנייתך!</h2>
@@ -126,8 +133,8 @@ export default async function TrackPage({ params, searchParams }: PageProps<"/t/
           <button className="btn">שליחת משוב</button>
         </form>
       )}
-      {status === "resolved" && t.rating && (
-        <p className="mt-6 text-center text-sm text-slate-600">דירגת את השירות: <span className="text-amber-500">{"★".repeat(t.rating)}</span> · תודה!</p>
+      {status === "resolved" && rating && (
+        <p className="mt-6 text-center text-sm text-slate-600">דירגת את השירות: <span className="text-amber-500">{"★".repeat(rating)}</span> · תודה!</p>
       )}
 
       {(status === "cancelled" || status === "resolved") && (

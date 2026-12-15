@@ -7,8 +7,9 @@ export type Staff = {
   id: string;
   full_name: string;
   email: string;
-  role: "admin" | "tech";
-  team: string;
+  role: "manager" | "tech";
+  /** null for managers without a team */
+  team: string | null;
 };
 
 /**

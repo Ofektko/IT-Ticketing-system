@@ -21,10 +21,10 @@ create type event_kind as enum (
   'transfer',  -- moved to another team (note is mandatory)
   'cancel',    -- cancelled (reason is mandatory, sent to requester)
   'reopen',    -- requester reopened the ticket
-  'feedback',  -- requester rated the service
   'email'      -- e-mail delivery problems
 );
-create type staff_role as enum ('admin', 'tech');
+-- manager: sees requester ratings/feedback and (later) the analytics dashboard.
+create type staff_role as enum ('manager', 'tech');
 
 -- ---------- Teams & automatic routing ----------
 create table teams (
@@ -58,17 +58,18 @@ insert into category_routing (category, team) values
   ('local_admin',      'cliff'),
   ('other',            'cliff');
 
--- ---------- Technicians (staff) ----------
+-- ---------- Staff (technicians and managers) ----------
 -- One row per Supabase Auth user allowed into /admin.
 -- A logged-in user WITHOUT a row here sees nothing (RLS below).
 create table technicians (
   id         uuid primary key references auth.users (id) on delete cascade,
   full_name  text not null,
   email      text not null unique,
-  team       text not null references teams (slug) on update cascade,
+  team       text references teams (slug) on update cascade,  -- managers may have no team
   role       staff_role not null default 'tech',
   active     boolean not null default true,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  constraint tech_needs_team check (role = 'manager' or team is not null)
 );
 
 -- ---------- Tickets ----------
@@ -101,10 +102,6 @@ create table tickets (
   resolved_at     timestamptz,     -- set when status becomes 'resolved'
   closed_at       timestamptz,     -- set when resolved OR cancelled
 
-  -- Requester feedback after resolution
-  rating          smallint check (rating between 1 and 5),
-  feedback        text check (feedback is null or char_length(feedback) <= 2000),
-  rated_at        timestamptz,
 
   source          text not null default 'web'
 );
@@ -125,6 +122,15 @@ create table ticket_events (
   created_at timestamptz not null default now()
 );
 create index ticket_events_ticket_idx on ticket_events (ticket_id, created_at);
+
+-- ---------- Requester feedback (MANAGERS ONLY) ----------
+-- Kept in its own table so RLS can hide it completely from technicians.
+create table ticket_feedback (
+  ticket_id  bigint primary key references tickets (id) on delete cascade,
+  rating     smallint not null check (rating between 1 and 5),
+  comment    text check (comment is null or char_length(comment) <= 2000),
+  created_at timestamptz not null default now()
+);
 
 -- ---------- Anti-spam log for anonymous submissions ----------
 create table submission_log (
@@ -191,12 +197,19 @@ language sql stable security definer set search_path = public as $$
   select exists (select 1 from technicians where id = auth.uid() and active);
 $$;
 
+create or replace function is_manager()
+returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from technicians where id = auth.uid() and active and role = 'manager');
+$$;
+
 -- ---------- Row Level Security ----------
 alter table teams            enable row level security;
 alter table category_routing enable row level security;
 alter table technicians      enable row level security;
 alter table tickets          enable row level security;
 alter table ticket_events    enable row level security;
+alter table ticket_feedback  enable row level security;
 alter table submission_log   enable row level security; -- no policies: server only
 
 -- No policy for "anon" anywhere: anonymous access goes ONLY through the server.
@@ -214,6 +227,10 @@ create policy "staff read events" on ticket_events
 create policy "staff add events" on ticket_events
   for insert to authenticated with check (is_staff() and author_id = auth.uid());
 
+-- Ratings: managers only. Technicians get zero rows even through the API.
+create policy "managers read feedback" on ticket_feedback
+  for select to authenticated using (is_manager());
+
 -- ---------- Dashboard stats (one round-trip, optionally per team) ----------
 create or replace function ticket_stats(p_team text default null)
 returns json
@@ -226,11 +243,21 @@ language sql stable security invoker as $$
     'resolved_7d',   count(*) filter (where resolved_at >= now() - interval '7 days'),
     'avg_resolve_hours',
       round(extract(epoch from avg(resolved_at - created_at)
-            filter (where resolved_at >= now() - interval '30 days')) / 3600.0, 1),
-    'avg_rating',    round(avg(rating) filter (where rated_at >= now() - interval '30 days'), 1)
+            filter (where resolved_at >= now() - interval '30 days')) / 3600.0, 1)
   )
   from tickets
   where p_team is null or team = p_team;  -- RLS applies: non-staff get zeros
+$$;
+
+-- Average rating (30 days). RLS on ticket_feedback ⇒ null for anyone but managers.
+create or replace function feedback_stats(p_team text default null)
+returns json
+language sql stable security invoker as $$
+  select json_build_object('avg_rating', round(avg(f.rating), 1), 'count', count(*))
+  from ticket_feedback f
+  join tickets t on t.id = f.ticket_id
+  where f.created_at >= now() - interval '30 days'
+    and (p_team is null or t.team = p_team);
 $$;
 
 -- ---------- Private storage bucket for attachments ----------

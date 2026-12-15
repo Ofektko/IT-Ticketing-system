@@ -25,6 +25,15 @@ It replaces a Google Form + spreadsheet workflow with a real ticket lifecycle:
 - Full audit timeline and KPI cards per team: open, unhandled, critical, today, resolved in the last 7 days, average resolution time, average rating
 - Excel-compatible CSV export
 
+### Roles
+| | Technician | Manager |
+|---|---|---|
+| Team queues, handle / transfer / cancel tickets | ✓ | ✓ |
+| Requester **ratings and feedback** (ticket page, KPI, export) | – | ✓ |
+| Analytics dashboard (roadmap) | – | ✓ |
+
+Ratings live in a separate `ticket_feedback` table whose RLS policy allows **managers only**. Technicians get zero rows even when they call the API directly, and they can't promote themselves to manager.
+
 | Request form | Upload warning | Ticket handling | Requester page and rating |
 |---|---|---|---|
 | ![Form](docs/screenshots/request-form.png) | ![Warning](docs/screenshots/upload-warning.png) | ![Ticket](docs/screenshots/ticket.png) | ![Tracking](docs/screenshots/tracking.png) |
@@ -60,7 +69,7 @@ It replaces a Google Form + spreadsheet workflow with a real ticket lifecycle:
 ```
 
 1. **Anonymous intake without an open database.** Every table has RLS enabled and **no policy for the `anon` role**. Even with the public key, nobody can read or write through the REST API. This was verified for every table and for storage.
-2. **Defense in depth for staff.** Being logged in is not enough. Policies call `is_staff()`, which requires an active row in `technicians`. A random authenticated user sees zero rows.
+2. **Defense in depth for staff.** Being logged in is not enough. Policies call `is_staff()` or `is_manager()`, which require an active row in `technicians`. A random authenticated user sees zero rows. Ratings are readable by managers only.
 3. **Business rules live in the database.**
    - Routing is done by a trigger, so no client can file a ticket to the wrong team.
    - `cancel_needs_reason` is a CHECK constraint.
@@ -80,7 +89,8 @@ Requirements: Node 20+, Docker.
 npm install
 npm run db:start            # local Supabase (+ Mailpit mail trap on :54324) and migrations
 cp .env.example .env.local  # paste the keys printed by db:start; SMTP_HOST=127.0.0.1 SMTP_PORT=54325
-npm run add-tech -- you@example.com 'StrongPassw0rd!' "Your Name" bolt admin
+npm run add-tech -- you@example.com 'StrongPassw0rd!' "Your Name" - manager   # manager, no team
+npm run add-tech -- tech@example.com 'StrongPassw0rd!' "Tech Name" bolt          # technician
 npm run dev                 # http://localhost:3000  ·  dashboard: /admin
 ```
 
@@ -97,13 +107,13 @@ npm run dev                 # http://localhost:3000  ·  dashboard: /admin
 2. **E-mail:** create a dedicated mailbox, e.g. a new Gmail account. Turn on 2-Step Verification and create an **App Password**.
    Then set `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=465`, `SMTP_SECURE=true`, `SMTP_USER`, `SMTP_PASS` and `MAIL_FROM`.
 3. **Vercel:** import the repo and set all variables from `.env.example`, including the `ORG_*` ones and `NEXT_PUBLIC_SITE_URL`.
-4. **Technicians:** `npm run add-tech -- <email> <password> "<name>" <bolt|cliff> [admin]`, run with production values in `.env.local`.
+4. **Staff:** `npm run add-tech -- <email> <password> "<name>" <bolt|cliff|-> [tech|manager]`, run with production values in `.env.local`.
 
 > Free-tier limits change, so check the providers' current numbers. A personal Gmail account can send a few hundred e-mails a day, which comfortably covers this organization's volume.
 
 ## Roadmap
 
-- [ ] **Analytics dashboard:** resolved tickets by request type and by technician, averages (resolution time, first response, rating), most common request types, trends over time. The schema already records everything this needs: `team`, `assigned_to`, `category`, `first_response_at`, `resolved_at`, `closed_at`, `rating`, and transfers in `ticket_events`
+- [ ] **Analytics dashboard (managers only):** resolved tickets by request type and by technician, averages (resolution time, first response, rating), most common request types, trends over time. The schema already records everything this needs: `team`, `assigned_to`, `category`, `first_response_at`, `resolved_at`, `closed_at`, ratings in `ticket_feedback`, and transfers in `ticket_events`
 - [ ] Import historical tickets from the existing Google Forms responses (CSV)
 - [ ] SLA targets per urgency with breach highlighting
 - [ ] Admin screen for technicians, teams and routing (today: script + SQL)
