@@ -1,0 +1,83 @@
+"use server";
+
+import { randomUUID } from "node:crypto";
+import { redirect } from "next/navigation";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { ticketSchema, fieldErrors } from "@/lib/validation";
+import { clientIpHash, checkAndRecord } from "@/lib/rate-limit";
+import { notifyNewTicket } from "@/lib/notify";
+import { ATTACHMENT_MAX_BYTES, ATTACHMENT_TYPES, RATE_LIMIT } from "@/lib/constants";
+
+export type SubmitState = {
+  message?: string;
+  errors?: Record<string, string>;
+  values?: Record<string, string>;
+};
+
+const EXT: Record<string, string> = {
+  "image/png": "png",
+  "image/jpeg": "jpg",
+  "image/webp": "webp",
+  "image/gif": "gif",
+  "application/pdf": "pdf",
+};
+
+export async function submitTicket(_prev: SubmitState, formData: FormData): Promise<SubmitState> {
+  const raw = Object.fromEntries(
+    [...formData.entries()].filter(([, v]) => typeof v === "string"),
+  ) as Record<string, string>;
+
+  // Honeypot: real users never see or fill this field.
+  if (raw.website) return { message: "הבקשה נדחתה." };
+
+  const parsed = ticketSchema.safeParse(raw);
+  if (!parsed.success) {
+    return { errors: fieldErrors(parsed.error), values: raw, message: "נא לתקן את השדות המסומנים." };
+  }
+
+  const file = formData.get("attachment");
+  const hasFile = file instanceof File && file.size > 0;
+  if (hasFile) {
+    if (file.size > ATTACHMENT_MAX_BYTES)
+      return { errors: { attachment: "הקובץ גדול מ-5MB" }, values: raw };
+    if (!ATTACHMENT_TYPES.includes(file.type))
+      return { errors: { attachment: "ניתן לצרף תמונה או PDF בלבד" }, values: raw };
+  }
+
+  const db = createAdminClient();
+
+  const allowed = await checkAndRecord(db, await clientIpHash());
+  if (!allowed) {
+    return {
+      values: raw,
+      message: `נשלחו יותר מ-${RATE_LIMIT.max} קריאות ב-${RATE_LIMIT.windowMinutes} הדקות האחרונות. נסו שוב מאוחר יותר.`,
+    };
+  }
+
+  let attachment_path: string | null = null;
+  if (hasFile) {
+    attachment_path = `${new Date().toISOString().slice(0, 7)}/${randomUUID()}.${EXT[file.type]}`;
+    const { error } = await db.storage
+      .from("attachments")
+      .upload(attachment_path, file, { contentType: file.type });
+    if (error) {
+      console.error("upload failed", error);
+      return { values: raw, message: "העלאת הקובץ נכשלה. נסו שוב או שלחו בלי קובץ." };
+    }
+  }
+
+  const { data: ticket, error } = await db
+    .from("tickets")
+    .insert({ ...parsed.data, attachment_path })
+    .select("id, tracking_token")
+    .single();
+
+  if (error || !ticket) {
+    console.error("insert failed", error);
+    return { values: raw, message: "אירעה שגיאה בשמירת הקריאה. נסו שוב בעוד רגע." };
+  }
+
+  await notifyNewTicket({ id: ticket.id, ...parsed.data, department: parsed.data.department ?? null });
+
+  redirect(`/t/${ticket.tracking_token}?new=1`);
+}
