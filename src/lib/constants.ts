@@ -2,21 +2,42 @@
 // Must stay in sync with the enums in supabase/migrations/*_init.sql.
 
 export const CATEGORIES = {
-  hardware: "חומרה (מחשב, מסך, מקלדת)",
-  software: "תוכנה / אפליקציה",
-  network: "רשת ואינטרנט",
-  printer: "מדפסות וסורקים",
-  access: "הרשאות, סיסמאות וחשבונות",
-  email: "דואר אלקטרוני / Outlook / Teams",
-  phone: "טלפוניה",
+  pc_connect: "חיבור מחשב",
+  login_issue: "לא מצליח להתחבר למחשב",
+  screen: "בעיה במסך",
+  web_access: "בעיה בגישה לאתרים",
+  pc_install: "התקנת מחשב (הפצה)",
+  software_install: "התקנת תוכנה",
+  phone: "טלפון",
+  scanner: "סורק",
+  printer: "מדפסת",
+  new_user: "פתיחת יוזר",
+  workstation_move: "בקשה להעברת עמדות",
+  hardware: "בעיית חומרה",
+  email: "מייל",
+  local_admin: "בקשה לאדמין מקומי",
   other: "אחר",
 } as const;
 
+/** Extra guidance shown in the form when a category is selected. */
+export const CATEGORY_HINTS: Partial<Record<Category, string>> = {
+  login_issue: "נא לרשום בתיאור את הודעת השגיאה המדויקת שמופיעה.",
+  pc_install: "חובה לרשום בתיאור את המספר הסיריאלי של המחשב.",
+  web_access: "נא לרשום בתיאור את שם הרשת ואת האתרים שלא נגישים.",
+  new_user: "נא לפרט בתיאור את ההיררכיה הרצויה של היוזר.",
+};
+
+/** Human label for a ticket's category, including the free text of "other". */
+export function categoryLabel(category: string, other?: string | null) {
+  if (category === "other" && other) return `אחר: ${other}`;
+  return CATEGORIES[category as Category] ?? category;
+}
+
 export const URGENCIES = {
-  low: "נמוכה – לא דחוף",
+  low: "נמוכה",
   normal: "רגילה",
-  high: "גבוהה – מפריע לעבודה",
-  critical: "קריטית – לא ניתן לעבוד",
+  high: "גבוהה",
+  critical: "קריטית",
 } as const;
 
 export const URGENCY_SHORT: Record<Urgency, string> = {
@@ -57,15 +78,6 @@ export const URGENCY_STYLE: Record<Urgency, string> = {
   high: "bg-orange-100 text-orange-800",
   critical: "bg-red-600 text-white",
 };
-
-export const ATTACHMENT_MAX_BYTES = 5 * 1024 * 1024;
-export const ATTACHMENT_TYPES = [
-  "image/png",
-  "image/jpeg",
-  "image/webp",
-  "image/gif",
-  "application/pdf",
-];
 
 // Per public IP. In an office all users often share ONE public IP (NAT),
 // so keep this generous. Override with RATE_LIMIT_MAX.

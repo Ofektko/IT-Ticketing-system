@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { requireStaff } from "@/lib/auth";
+import { ORG } from "@/lib/org";
 import { signOut } from "../login/actions";
 
 export default async function DashLayout({ children }: LayoutProps<"/admin">) {
@@ -10,7 +11,7 @@ export default async function DashLayout({ children }: LayoutProps<"/admin">) {
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3">
           <Link href="/admin" className="flex items-center gap-2 font-bold">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-white">🛠️</span>
-            מוקד IT
+            {ORG.shortName}
           </Link>
           <div className="flex items-center gap-3 text-sm">
             <span className="text-slate-600">{staff.full_name}</span>

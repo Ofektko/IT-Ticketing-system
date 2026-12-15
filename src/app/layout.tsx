@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { ORG } from "@/lib/org";
 
 export const metadata: Metadata = {
-  title: "מוקד IT – פתיחת קריאת שירות",
-  description: "מערכת לפתיחה ומעקב אחר קריאות שירות למחלקת המחשוב",
+  title: ORG.title,
+  description: ORG.subtitle,
   robots: { index: false, follow: false },
 };
 

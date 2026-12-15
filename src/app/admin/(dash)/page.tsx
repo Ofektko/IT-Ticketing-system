@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { requireStaff } from "@/lib/auth";
+import { ORG } from "@/lib/org";
 import {
-  CATEGORIES, STATUSES, STATUS_STYLE, URGENCY_SHORT, URGENCY_STYLE, OPEN_STATUSES, formatDate,
-  type Category, type Status, type Urgency,
+  CATEGORIES, categoryLabel, STATUSES, STATUS_STYLE, URGENCY_SHORT, URGENCY_STYLE, OPEN_STATUSES, formatDate,
+  type Status, type Urgency,
 } from "@/lib/constants";
 
-export const metadata = { title: "קריאות שירות | מוקד IT" };
+export const metadata = { title: "פניות | מוקד IT" };
 
 const PAGE_SIZE = 50;
 
@@ -23,6 +24,7 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
   const status = one("status") || "open";
   const category = one("category");
   const urgency = one("urgency");
+  const floor = one("floor");
   const assignee = one("assignee");
   const q = one("q").replace(/[%,()*\\]/g, " ").trim().slice(0, 80);
   const page = Math.max(1, Number(one("page")) || 1);
@@ -32,7 +34,7 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
   let query = supabase
     .from("tickets")
     .select(
-      "id, subject, requester_name, department, category, urgency, status, created_at, technicians(full_name)",
+      "id, requester_name, requester_phone, floor, room, category, category_other, description, urgency, status, created_at, technicians(full_name)",
       { count: "exact" },
     );
 
@@ -40,12 +42,15 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
   else if (status in STATUSES) query = query.eq("status", status);
   if (category in CATEGORIES) query = query.eq("category", category);
   if (urgency in URGENCY_SHORT) query = query.eq("urgency", urgency);
+  if (ORG.floors.includes(floor)) query = query.eq("floor", floor);
   if (assignee === "me") query = query.eq("assigned_to", staff.id);
   if (assignee === "none") query = query.is("assigned_to", null);
   if (q) {
     query = /^#?\d+$/.test(q)
       ? query.eq("id", Number(q.replace("#", "")))
-      : query.or(`subject.ilike.%${q}%,requester_name.ilike.%${q}%,department.ilike.%${q}%`);
+      : query.or(
+          `requester_name.ilike.%${q}%,requester_phone.ilike.%${q}%,room.ilike.%${q}%,description.ilike.%${q}%`,
+        );
   }
 
   if (status === "open") query = query.order("urgency", { ascending: false });
@@ -62,7 +67,7 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
 
   const totalPages = Math.max(1, Math.ceil((count ?? 0) / PAGE_SIZE));
   const pageHref = (p: number) => {
-    const params = new URLSearchParams({ status, category, urgency, assignee, q, page: String(p) });
+    const params = new URLSearchParams({ status, category, urgency, floor, assignee, q, page: String(p) });
     return `/admin?${params}`;
   };
 
@@ -70,7 +75,7 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
     <div className="space-y-6">
       {stats && (
         <section className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
-          <Stat label="קריאות פתוחות" value={stats.open} />
+          <Stat label="פניות פתוחות" value={stats.open} />
           <Stat label="חדשות (לא טופלו)" value={stats.new} highlight={stats.new > 0} />
           <Stat label="קריטיות פתוחות" value={stats.critical_open} danger={stats.critical_open > 0} />
           <Stat label="נפתחו היום" value={stats.today} />
@@ -82,15 +87,17 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
       <form className="card flex flex-wrap items-end gap-3" method="get">
         <Filter label="סטטוס" name="status" value={status}
           options={{ open: "פתוחות", all: "הכל", ...STATUSES }} />
-        <Filter label="קטגוריה" name="category" value={category}
+        <Filter label="סוג פנייה" name="category" value={category}
           options={{ "": "הכל", ...CATEGORIES }} />
         <Filter label="דחיפות" name="urgency" value={urgency}
           options={{ "": "הכל", ...URGENCY_SHORT }} />
+        <Filter label="קומה" name="floor" value={floor}
+          options={{ "": "הכל", ...Object.fromEntries(ORG.floors.map((f) => [f, f])) }} />
         <Filter label="משויך ל" name="assignee" value={assignee}
           options={{ "": "כולם", me: "אליי", none: "לא משויך" }} />
         <div className="min-w-48 flex-1">
           <label className="label" htmlFor="q">חיפוש</label>
-          <input id="q" name="q" defaultValue={q} className="field" placeholder="מס' קריאה, נושא, שם פונה, מחלקה" />
+          <input id="q" name="q" defaultValue={q} className="field" placeholder="מס' פנייה, שם, טלפון, חדר, תיאור" />
         </div>
         <button className="btn">סינון</button>
         <a href="/admin/export" className="btn-secondary">ייצוא ל-Excel</a>
@@ -101,9 +108,9 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
           <thead className="border-b bg-slate-50 text-right text-xs text-slate-500">
             <tr>
               <th className="px-4 py-3">#</th>
-              <th className="px-4 py-3">נושא</th>
+              <th className="px-4 py-3">סוג פנייה</th>
               <th className="px-4 py-3">פונה</th>
-              <th className="px-4 py-3">קטגוריה</th>
+              <th className="px-4 py-3">מיקום</th>
               <th className="px-4 py-3">דחיפות</th>
               <th className="px-4 py-3">סטטוס</th>
               <th className="px-4 py-3">מטפל</th>
@@ -118,23 +125,24 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
                   <td className="px-4 py-3 font-mono text-slate-500">{t.id}</td>
                   <td className="px-4 py-3">
                     <Link href={`/admin/tickets/${t.id}`} className="font-medium text-blue-700 hover:underline">
-                      {t.subject}
+                      {categoryLabel(t.category, t.category_other)}
                     </Link>
+                    <span className="block max-w-md truncate text-xs text-slate-500">{t.description}</span>
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3 whitespace-nowrap">
                     {t.requester_name}
-                    {t.department && <span className="block text-xs text-slate-500">{t.department}</span>}
+                    <span className="block text-xs text-slate-500" dir="ltr">{t.requester_phone}</span>
                   </td>
-                  <td className="px-4 py-3 text-slate-600">{CATEGORIES[t.category as Category].split(" ")[0]}</td>
+                  <td className="px-4 py-3 whitespace-nowrap text-slate-600">קומה {t.floor} · {t.room}</td>
                   <td className="px-4 py-3"><span className={`badge ${URGENCY_STYLE[t.urgency as Urgency]}`}>{URGENCY_SHORT[t.urgency as Urgency]}</span></td>
                   <td className="px-4 py-3"><span className={`badge ${STATUS_STYLE[t.status as Status]}`}>{STATUSES[t.status as Status]}</span></td>
-                  <td className="px-4 py-3 text-slate-600">{tech?.full_name ?? <span className="text-slate-400">—</span>}</td>
+                  <td className="px-4 py-3 whitespace-nowrap text-slate-600">{tech?.full_name ?? <span className="text-slate-400">—</span>}</td>
                   <td className="px-4 py-3 whitespace-nowrap text-slate-500">{formatDate(t.created_at)}</td>
                 </tr>
               );
             })}
             {!tickets?.length && (
-              <tr><td colSpan={8} className="px-4 py-10 text-center text-slate-500">אין קריאות שתואמות את הסינון 🎉</td></tr>
+              <tr><td colSpan={8} className="px-4 py-10 text-center text-slate-500">אין פניות שתואמות את הסינון 🎉</td></tr>
             )}
           </tbody>
         </table>
@@ -143,7 +151,7 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
       {totalPages > 1 && (
         <nav className="flex items-center justify-center gap-3 text-sm">
           {page > 1 && <Link className="btn-secondary" href={pageHref(page - 1)}>הקודם</Link>}
-          <span>עמוד {page} מתוך {totalPages} ({count} קריאות)</span>
+          <span>עמוד {page} מתוך {totalPages} ({count} פניות)</span>
           {page < totalPages && <Link className="btn-secondary" href={pageHref(page + 1)}>הבא</Link>}
         </nav>
       )}

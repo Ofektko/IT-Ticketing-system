@@ -1,19 +1,32 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { submitTicket, type SubmitState } from "./actions";
-import { CATEGORIES, URGENCIES } from "@/lib/constants";
+import { CATEGORIES, CATEGORY_HINTS, type Category } from "@/lib/constants";
 
-const REMEMBERED = ["requester_name", "requester_email", "requester_phone", "department", "location"];
+const REMEMBERED = ["requester_name", "requester_email", "requester_phone", "floor", "room"];
 const STORAGE_KEY = "helpdesk:requester";
 
-export function TicketForm() {
+export function TicketForm({ floors }: { floors: string[] }) {
   const [state, action, pending] = useActionState<SubmitState, FormData>(submitTicket, {});
   const formRef = useRef<HTMLFormElement>(null);
   const v = state.values ?? {};
-  const e = state.errors ?? {};
+  const [category, setCategory] = useState<string>(v.category ?? "");
+  // Fields the user changed since the last submit: their old error is hidden.
+  const [edited, setEdited] = useState<Set<string>>(new Set());
+  const e = Object.fromEntries(
+    Object.entries(state.errors ?? {}).filter(([k]) => !edited.has(k)),
+  );
 
-  // Pre-fill personal details from the last submission on this computer.
+  // After a failed submit the form remounts: re-sync the selected category.
+  const [prevValues, setPrevValues] = useState(state.values);
+  if (state.values !== prevValues) {
+    setPrevValues(state.values);
+    setCategory(state.values?.category ?? "");
+    setEdited(new Set());
+  }
+
+  // Pre-fill personal details from the last request sent from this computer.
   useEffect(() => {
     if (state.values) return;
     try {
@@ -32,68 +45,101 @@ export function TicketForm() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
   }
 
+  const hint = CATEGORY_HINTS[category as Category];
+
   return (
     <form
       ref={formRef}
       key={JSON.stringify(v)}
       action={action}
       onSubmit={(ev) => remember(ev.currentTarget)}
-      className="space-y-6"
+      onChange={(ev) => {
+        const name = (ev.target as unknown as HTMLInputElement).name;
+        if (name && !edited.has(name)) setEdited(new Set(edited).add(name));
+      }}
+      className="space-y-5"
       noValidate
     >
       {state.message && (
         <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
           {state.message}
-          {state.errors && " אם צירפתם קובץ – יש לצרף אותו שוב."}
         </div>
       )}
 
-      <fieldset className="grid gap-4 sm:grid-cols-2">
-        <legend className="mb-3 text-base font-semibold text-slate-800">פרטי הפונה</legend>
-        <Field label="שם מלא *" name="requester_name" error={e.requester_name}>
-          <input id="requester_name" name="requester_name" defaultValue={v.requester_name} className="field" autoComplete="name" required />
+      <Field label="שם מלא" required name="requester_name" error={e.requester_name}>
+        <input id="requester_name" name="requester_name" defaultValue={v.requester_name} className="field" autoComplete="name" required />
+      </Field>
+
+      <Field label="דואר אלקטרוני למען מעקב אחר סטטוס התקלה" name="requester_email" error={e.requester_email}>
+        <input id="requester_email" name="requester_email" type="email" defaultValue={v.requester_email} className="field" dir="ltr" autoComplete="email" />
+      </Field>
+
+      <Field label="טלפון ליצירת קשר" required name="requester_phone" error={e.requester_phone}>
+        <input id="requester_phone" name="requester_phone" defaultValue={v.requester_phone} className="field" inputMode="tel" dir="ltr" required />
+      </Field>
+
+      <div className="grid gap-5 sm:grid-cols-2">
+        <Field label="קומה" required name="floor" error={e.floor}>
+          <select id="floor" name="floor" defaultValue={v.floor ?? ""} className="field" required>
+            <option value="" disabled>בחרו קומה…</option>
+            {floors.map((f) => (
+              <option key={f} value={f}>קומה {f}</option>
+            ))}
+          </select>
         </Field>
-        <Field label="טלפון / שלוחה" name="requester_phone" error={e.requester_phone}>
-          <input id="requester_phone" name="requester_phone" defaultValue={v.requester_phone} className="field" inputMode="tel" dir="ltr" />
+        <Field label="מספר חדר או אזור" required name="room" error={e.room}>
+          <input id="room" name="room" defaultValue={v.room} className="field" required />
         </Field>
-        <Field label="מייל (לעדכונים)" name="requester_email" error={e.requester_email}>
-          <input id="requester_email" name="requester_email" type="email" defaultValue={v.requester_email} className="field" dir="ltr" autoComplete="email" />
-        </Field>
-        <Field label="מחלקה" name="department" error={e.department}>
-          <input id="department" name="department" defaultValue={v.department} className="field" />
-        </Field>
-        <Field label="מיקום (בניין / קומה / חדר)" name="location" error={e.location} wide>
-          <input id="location" name="location" defaultValue={v.location} className="field" />
-        </Field>
+      </div>
+
+      <fieldset>
+        <legend className="label">
+          סוג הפנייה <span className="text-red-600">*</span>
+        </legend>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {Object.entries(CATEGORIES).map(([k, label]) => (
+            <label
+              key={k}
+              className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm hover:bg-slate-50 has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50"
+            >
+              <input
+                type="radio"
+                name="category"
+                value={k}
+                defaultChecked={v.category === k}
+                onChange={() => setCategory(k)}
+                className="h-4 w-4 accent-blue-600"
+                required
+              />
+              {label}
+            </label>
+          ))}
+        </div>
+        {category === "other" && (
+          <input
+            name="category_other"
+            defaultValue={v.category_other}
+            aria-label="פירוט סוג הפנייה"
+            placeholder="פרטו את סוג הפנייה"
+            className="field mt-2"
+            maxLength={100}
+            autoFocus
+          />
+        )}
+        {(e.category || e.category_other) && (
+          <p className="mt-1 text-xs text-red-600">{e.category ?? e.category_other}</p>
+        )}
       </fieldset>
 
-      <fieldset className="grid gap-4 sm:grid-cols-2">
-        <legend className="mb-3 text-base font-semibold text-slate-800">פרטי התקלה</legend>
-        <Field label="קטגוריה *" name="category" error={e.category}>
-          <select id="category" name="category" defaultValue={v.category ?? ""} className="field" required>
-            <option value="" disabled>בחרו קטגוריה…</option>
-            {Object.entries(CATEGORIES).map(([k, label]) => (
-              <option key={k} value={k}>{label}</option>
-            ))}
-          </select>
-        </Field>
-        <Field label="דחיפות *" name="urgency" error={e.urgency}>
-          <select id="urgency" name="urgency" defaultValue={v.urgency ?? "normal"} className="field" required>
-            {Object.entries(URGENCIES).map(([k, label]) => (
-              <option key={k} value={k}>{label}</option>
-            ))}
-          </select>
-        </Field>
-        <Field label="נושא *" name="subject" error={e.subject} wide>
-          <input id="subject" name="subject" defaultValue={v.subject} className="field" maxLength={150} placeholder="לדוגמה: המדפסת בקומה 2 לא מדפיסה" required />
-        </Field>
-        <Field label="תיאור התקלה *" name="description" error={e.description} wide>
-          <textarea id="description" name="description" defaultValue={v.description} rows={5} maxLength={5000} className="field" placeholder="מה קרה? מתי זה התחיל? האם מופיעה הודעת שגיאה?" required />
-        </Field>
-        <Field label="צילום מסך / קובץ (תמונה או PDF, עד 5MB)" name="attachment" error={e.attachment} wide>
-          <input id="attachment" name="attachment" type="file" accept="image/*,application/pdf" className="block w-full text-sm file:me-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-sm file:font-medium hover:file:bg-slate-200" />
-        </Field>
-      </fieldset>
+      <Field label="הסבר מפורט של הפנייה" required name="description" error={e.description}>
+        <p className="mb-2 text-xs text-slate-500">
+          שם הרשת, אתרים שלא מצליחים לגשת אליהם, ההיררכיה הרצויה של היוזר וכד&apos;. נא לפרט כמה שיותר.
+        </p>
+        {hint && (
+          <p className="mb-2 rounded-md bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">{hint}</p>
+        )}
+        <textarea id="description" name="description" defaultValue={v.description} rows={5} maxLength={5000} className="field" required />
+      </Field>
 
       {/* Honeypot – hidden from humans, bots tend to fill it */}
       <div aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
@@ -101,18 +147,20 @@ export function TicketForm() {
       </div>
 
       <button type="submit" className="btn w-full py-3 text-base" disabled={pending}>
-        {pending ? "שולח…" : "שליחת קריאה"}
+        {pending ? "שולח…" : "שליחת פנייה"}
       </button>
     </form>
   );
 }
 
 function Field({
-  label, name, error, wide, children,
-}: { label: string; name: string; error?: string; wide?: boolean; children: React.ReactNode }) {
+  label, name, error, required, children,
+}: { label: string; name: string; error?: string; required?: boolean; children: React.ReactNode }) {
   return (
-    <div className={wide ? "sm:col-span-2" : undefined}>
-      <label htmlFor={name} className="label">{label}</label>
+    <div>
+      <label htmlFor={name} className="label">
+        {label} {required && <span className="text-red-600">*</span>}
+      </label>
       {children}
       {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
     </div>

@@ -1,15 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
-import {
-  CATEGORIES, STATUSES, STATUS_STYLE, URGENCY_SHORT, formatDate,
-  type Category, type Status, type Urgency,
-} from "@/lib/constants";
+import { STATUSES, STATUS_STYLE, categoryLabel, formatDate, type Status } from "@/lib/constants";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const STEPS: Status[] = ["new", "in_progress", "resolved"];
 
-export const metadata = { title: "מעקב קריאה" };
+export const metadata = { title: "מעקב פנייה" };
 
 export default async function TrackPage({ params, searchParams }: PageProps<"/t/[token]">) {
   const { token } = await params;
@@ -20,7 +17,7 @@ export default async function TrackPage({ params, searchParams }: PageProps<"/t/
   // Only safe, non-internal fields are selected for the public page.
   const { data: t } = await db
     .from("tickets")
-    .select("id, subject, category, urgency, status, created_at, updated_at, resolved_at")
+    .select("id, category, category_other, floor, room, status, created_at, updated_at, resolved_at")
     .eq("tracking_token", token)
     .maybeSingle();
   if (!t) notFound();
@@ -39,9 +36,9 @@ export default async function TrackPage({ params, searchParams }: PageProps<"/t/
     <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-10">
       {isNew && (
         <div className="mb-6 rounded-xl border border-green-200 bg-green-50 p-5 text-green-900">
-          <p className="text-lg font-semibold">הקריאה נשלחה בהצלחה ✓</p>
+          <p className="text-lg font-semibold">הפנייה נשלחה בהצלחה ✓</p>
           <p className="mt-1 text-sm">
-            מספר הקריאה שלך: <b>#{t.id}</b>. שמרו את הקישור לעמוד הזה (סימנייה / העתקה) כדי לעקוב אחר הטיפול.
+            מספר הפנייה שלך: <b>#{t.id}</b>. שמרו את הקישור לעמוד הזה (סימנייה / העתקה) כדי לעקוב אחר הטיפול.
           </p>
         </div>
       )}
@@ -49,8 +46,8 @@ export default async function TrackPage({ params, searchParams }: PageProps<"/t/
       <div className="card space-y-5">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <p className="text-sm text-slate-500">קריאה #{t.id}</p>
-            <h1 className="text-xl font-bold">{t.subject}</h1>
+            <p className="text-sm text-slate-500">פנייה #{t.id}</p>
+            <h1 className="text-xl font-bold">{categoryLabel(t.category, t.category_other)}</h1>
           </div>
           <span className={`badge ${STATUS_STYLE[status]}`}>{STATUSES[status]}</span>
         </div>
@@ -70,14 +67,14 @@ export default async function TrackPage({ params, searchParams }: PageProps<"/t/
         )}
 
         <dl className="grid grid-cols-2 gap-3 text-sm">
-          <Info k="קטגוריה" v={CATEGORIES[t.category as Category]} />
-          <Info k="דחיפות" v={URGENCY_SHORT[t.urgency as Urgency]} />
+          <Info k="קומה" v={t.floor} />
+          <Info k="חדר / אזור" v={t.room} />
           <Info k="נפתחה" v={formatDate(t.created_at)} />
           <Info k="עדכון אחרון" v={formatDate(t.updated_at)} />
         </dl>
 
         <section>
-          <h2 className="mb-2 font-semibold">הודעות מצוות המחשוב</h2>
+          <h2 className="mb-2 font-semibold">הודעות מצוות ה-IT</h2>
           {replies?.length ? (
             <ul className="space-y-2">
               {replies.map((r) => (
@@ -94,7 +91,7 @@ export default async function TrackPage({ params, searchParams }: PageProps<"/t/
       </div>
 
       <p className="mt-6 text-center text-sm">
-        <Link href="/" className="text-blue-700 underline">פתיחת קריאה חדשה</Link>
+        <Link href="/" className="text-blue-700 underline">פתיחת פנייה חדשה</Link>
       </p>
     </main>
   );

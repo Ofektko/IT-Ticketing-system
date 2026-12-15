@@ -8,9 +8,11 @@
 -- ---------- Enums ----------
 create type ticket_status   as enum ('new', 'in_progress', 'waiting', 'resolved', 'closed');
 create type ticket_urgency  as enum ('low', 'normal', 'high', 'critical');
+-- Mirrors the organization's existing request form (see src/lib/constants.ts for labels)
 create type ticket_category as enum (
-  'hardware', 'software', 'network', 'printer',
-  'access', 'email', 'phone', 'other'
+  'pc_connect', 'login_issue', 'screen', 'web_access', 'pc_install',
+  'software_install', 'phone', 'scanner', 'printer', 'new_user',
+  'workstation_move', 'hardware', 'email', 'local_admin', 'other'
 );
 create type event_kind      as enum ('note', 'reply', 'status', 'assign', 'urgency');
 create type staff_role      as enum ('admin', 'tech');
@@ -34,18 +36,19 @@ create table tickets (
   created_at      timestamptz not null default now(),
   updated_at      timestamptz not null default now(),
 
+  -- Requester fields: exactly the fields of the existing request form, nothing more.
   requester_name  text not null check (char_length(requester_name)  between 2 and 100),
   requester_email text          check (requester_email is null or char_length(requester_email) <= 200),
-  requester_phone text          check (requester_phone is null or char_length(requester_phone) <= 30),
-  department      text          check (department      is null or char_length(department)      <= 100),
-  location        text          check (location        is null or char_length(location)        <= 100),
-
+  requester_phone text not null check (char_length(requester_phone) between 3 and 30),
+  floor           text not null check (char_length(floor) between 1 and 20),
+  room            text not null check (char_length(room)  between 1 and 100),
   category        ticket_category not null,
-  urgency         ticket_urgency  not null default 'normal',
-  subject         text not null check (char_length(subject)     between 3 and 150),
+  category_other  text check (category_other is null or char_length(category_other) <= 100),
   description     text not null check (char_length(description) between 5 and 5000),
-  attachment_path text,
+  constraint other_needs_text check (category <> 'other' or category_other is not null),
 
+  -- Internal triage fields, set by technicians only.
+  urgency         ticket_urgency  not null default 'normal',
   status          ticket_status not null default 'new',
   assigned_to     uuid references technicians (id) on delete set null,
   first_response_at timestamptz,
@@ -145,12 +148,3 @@ language sql stable security invoker as $$
   )
   from tickets;  -- RLS applies (security invoker): non-staff get zeros
 $$;
-
--- ---------- Private storage bucket for screenshots ----------
-insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('attachments', 'attachments', false, 5242880,
-        array['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'application/pdf'])
-on conflict (id) do nothing;
-
-create policy "staff read attachments" on storage.objects
-  for select to authenticated using (bucket_id = 'attachments' and public.is_staff());

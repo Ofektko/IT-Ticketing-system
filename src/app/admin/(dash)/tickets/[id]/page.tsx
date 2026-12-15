@@ -4,8 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { requireStaff } from "@/lib/auth";
 import { addComment, updateTicket } from "../../actions";
 import {
-  CATEGORIES, STATUSES, STATUS_STYLE, URGENCY_SHORT, URGENCY_STYLE, formatDate,
-  type Category, type Status, type Urgency,
+  categoryLabel, STATUSES, STATUS_STYLE, URGENCY_SHORT, URGENCY_STYLE, formatDate,
+  type Status, type Urgency,
 } from "@/lib/constants";
 
 export default async function TicketPage({ params }: PageProps<"/admin/tickets/[id]">) {
@@ -25,12 +25,6 @@ export default async function TicketPage({ params }: PageProps<"/admin/tickets/[
   ]);
   if (!t) notFound();
 
-  let attachmentUrl: string | null = null;
-  if (t.attachment_path) {
-    const { data } = await supabase.storage.from("attachments").createSignedUrl(t.attachment_path, 600);
-    attachmentUrl = data?.signedUrl ?? null;
-  }
-
   const site = process.env.NEXT_PUBLIC_SITE_URL ?? "";
   const status = t.status as Status;
   const urgency = t.urgency as Urgency;
@@ -44,8 +38,8 @@ export default async function TicketPage({ params }: PageProps<"/admin/tickets/[
           <div className="card space-y-4">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
-                <p className="text-sm text-slate-500">קריאה #{t.id} · {formatDate(t.created_at)}</p>
-                <h1 className="text-xl font-bold">{t.subject}</h1>
+                <p className="text-sm text-slate-500">פנייה #{t.id} · {formatDate(t.created_at)}</p>
+                <h1 className="text-xl font-bold">{categoryLabel(t.category, t.category_other)}</h1>
               </div>
               <div className="flex gap-2">
                 <span className={`badge ${URGENCY_STYLE[urgency]}`}>{URGENCY_SHORT[urgency]}</span>
@@ -53,11 +47,6 @@ export default async function TicketPage({ params }: PageProps<"/admin/tickets/[
               </div>
             </div>
             <p className="whitespace-pre-wrap rounded-lg bg-slate-50 p-4 text-sm leading-relaxed">{t.description}</p>
-            {attachmentUrl && (
-              <a href={attachmentUrl} target="_blank" rel="noopener noreferrer" className="btn-secondary">
-                📎 צפייה בקובץ המצורף
-              </a>
-            )}
           </div>
 
           <div className="card">
@@ -85,7 +74,7 @@ export default async function TicketPage({ params }: PageProps<"/admin/tickets/[
             </ul>
 
             <form action={addComment.bind(null, t.id)} className="mt-4 space-y-2 border-t pt-4">
-              <textarea name="body" rows={3} className="field" placeholder="כתבו הערה או תשובה…" required maxLength={5000} />
+              <textarea name="body" rows={3} className="field" placeholder="כתבו הערה או תשובה… (ללא מידע מסווג)" required maxLength={5000} />
               <div className="flex items-center justify-between">
                 <label className="flex items-center gap-2 text-sm">
                   <input type="checkbox" name="is_public" className="h-4 w-4" />
@@ -130,10 +119,9 @@ export default async function TicketPage({ params }: PageProps<"/admin/tickets/[
             <h2 className="font-semibold">פרטי הפונה</h2>
             <Row k="שם" v={t.requester_name} />
             <Row k="טלפון" v={t.requester_phone} ltr link={t.requester_phone ? `tel:${t.requester_phone}` : undefined} />
-            <Row k="מייל" v={t.requester_email} ltr link={t.requester_email ? `mailto:${t.requester_email}?subject=${encodeURIComponent(`קריאה #${t.id}: ${t.subject}`)}` : undefined} />
-            <Row k="מחלקה" v={t.department} />
-            <Row k="מיקום" v={t.location} />
-            <Row k="קטגוריה" v={CATEGORIES[t.category as Category]} />
+            <Row k="מייל" v={t.requester_email} ltr link={t.requester_email ? `mailto:${t.requester_email}?subject=${encodeURIComponent(`פנייה #${t.id}: ${categoryLabel(t.category, t.category_other)}`)}` : undefined} />
+            <Row k="קומה" v={t.floor} />
+            <Row k="חדר / אזור" v={t.room} />
             <Row k="תגובה ראשונה" v={formatDate(t.first_response_at)} />
             <Row k="נפתרה" v={formatDate(t.resolved_at)} />
             <p className="pt-2 text-xs text-slate-500">
