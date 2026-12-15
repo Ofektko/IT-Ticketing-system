@@ -268,3 +268,16 @@ on conflict (id) do nothing;
 
 create policy "staff read attachments" on storage.objects
   for select to authenticated using (bucket_id = 'attachments' and public.is_staff());
+
+-- ---------- Explicit privileges (least privilege; don't rely on platform defaults) ----------
+-- anon: nothing at all. All anonymous flows go through the server (service_role).
+revoke all on all tables    in schema public from anon, authenticated;
+revoke all on all functions in schema public from anon, public;
+
+grant select on teams, category_routing, technicians, tickets, ticket_events, ticket_feedback to authenticated;
+grant update on tickets to authenticated;
+grant insert on ticket_events to authenticated;
+grant execute on function is_staff(), is_manager(), ticket_stats(text), feedback_stats(text) to authenticated;
+
+grant all on all tables    in schema public to service_role;
+grant all on all functions in schema public to service_role;
