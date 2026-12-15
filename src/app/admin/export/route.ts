@@ -8,7 +8,7 @@ export async function GET() {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("tickets")
-    .select("id, created_at, requester_name, requester_phone, requester_email, floor, room, category, category_other, description, urgency, status, resolved_at, technicians(full_name)")
+    .select("id, created_at, updated_at, requester_name, requester_phone, requester_email, floor, room, category, category_other, description, team, urgency, status, cancel_reason, resolved_at, rating, feedback, technicians(full_name), teams(name)")
     .order("id", { ascending: false })
     .range(0, 9999);
   if (error) return new Response("Export failed", { status: 500 });
@@ -18,12 +18,15 @@ export async function GET() {
     // Quote everything; neutralise spreadsheet formula injection.
     return `"${(/^[=+\-@]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`;
   };
-  const header = ["מספר", "נפתחה", "שם מלא", "טלפון", "מייל", "קומה", "חדר / אזור", "סוג פנייה", "הסבר", "דחיפות", "סטטוס", "מטפל", "נפתרה"];
+  const header = ["מזהה פנייה", "תאריך פתיחה", "תאריך עדכון אחרון", "שם מלא", "טלפון", "מייל", "קומה", "חדר או אזור", "נושא הפנייה", "תיאור", "צוות מטפל", "גורם מטפל", "דחיפות", "סטטוס", "סיבת ביטול", "תאריך טיפול", "דירוג", "משוב"];
   const rows = (data ?? []).map((t) => [
-    t.id, formatDate(t.created_at), t.requester_name, t.requester_phone, t.requester_email, t.floor, t.room,
-    categoryLabel(t.category, t.category_other), t.description, URGENCY_SHORT[t.urgency as Urgency],
-    STATUSES[t.status as Status],
-    (t.technicians as unknown as { full_name: string } | null)?.full_name, t.resolved_at && formatDate(t.resolved_at),
+    t.id, formatDate(t.created_at), formatDate(t.updated_at),
+    t.requester_name, t.requester_phone, t.requester_email, t.floor, t.room,
+    categoryLabel(t.category, t.category_other), t.description,
+    (t.teams as unknown as { name: string } | null)?.name ?? t.team,
+    (t.technicians as unknown as { full_name: string } | null)?.full_name,
+    URGENCY_SHORT[t.urgency as Urgency], STATUSES[t.status as Status], t.cancel_reason,
+    t.resolved_at && formatDate(t.resolved_at), t.rating, t.feedback,
   ]);
   const csv = "﻿" + [header, ...rows].map((r) => r.map(esc).join(",")).join("\r\n");
 

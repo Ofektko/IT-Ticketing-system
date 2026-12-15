@@ -10,6 +10,9 @@ const STORAGE_KEY = "helpdesk:requester";
 export function TicketForm({ floors }: { floors: string[] }) {
   const [state, action, pending] = useActionState<SubmitState, FormData>(submitTicket, {});
   const formRef = useRef<HTMLFormElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const warnRef = useRef<HTMLDialogElement>(null);
+  const [fileName, setFileName] = useState<string | null>(null);
   const v = state.values ?? {};
   const [category, setCategory] = useState<string>(v.category ?? "");
   // Fields the user changed since the last submit: their old error is hidden.
@@ -24,6 +27,7 @@ export function TicketForm({ floors }: { floors: string[] }) {
     setPrevValues(state.values);
     setCategory(state.values?.category ?? "");
     setEdited(new Set());
+    setFileName(null);
   }
 
   // Pre-fill personal details from the last request sent from this computer.
@@ -63,6 +67,7 @@ export function TicketForm({ floors }: { floors: string[] }) {
       {state.message && (
         <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
           {state.message}
+          {state.errors && " אם צירפת קובץ – יש לצרף אותו שוב."}
         </div>
       )}
 
@@ -140,6 +145,71 @@ export function TicketForm({ floors }: { floors: string[] }) {
         )}
         <textarea id="description" name="description" defaultValue={v.description} rows={5} maxLength={5000} className="field" required />
       </Field>
+
+      <div>
+        <span className="label">צירוף קובץ (לא חובה)</span>
+        {/* Visually hidden; opened only after the user acknowledges the warning dialog. */}
+        <input
+          ref={fileRef}
+          id="attachment"
+          name="attachment"
+          type="file"
+          accept="image/*,application/pdf"
+          className="sr-only"
+          tabIndex={-1}
+          onChange={(ev) => setFileName(ev.currentTarget.files?.[0]?.name ?? null)}
+        />
+        {fileName ? (
+          <div className="flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
+            <span>📎 {fileName}</span>
+            <button
+              type="button"
+              className="text-red-700 underline"
+              onClick={() => {
+                if (fileRef.current) fileRef.current.value = "";
+                setFileName(null);
+              }}
+            >
+              הסרה
+            </button>
+            <span className="w-full text-xs font-semibold text-red-700">⚠️ נא לא להעלות צילומים מסווגים</span>
+          </div>
+        ) : (
+          <button type="button" className="btn-secondary" onClick={() => warnRef.current?.showModal()}>
+            📎 העלאת קובץ (תמונה או PDF, עד 5MB)
+          </button>
+        )}
+        {e.attachment && <p className="mt-1 text-xs text-red-600">{e.attachment}</p>}
+
+        <dialog
+          ref={warnRef}
+          aria-labelledby="warn-title"
+          className="m-auto w-[min(92vw,26rem)] rounded-xl p-0 shadow-xl backdrop:bg-slate-900/50"
+        >
+          <div className="space-y-4 p-6 text-center" dir="rtl">
+            <p className="text-4xl">⚠️</p>
+            <h2 id="warn-title" className="text-lg font-bold text-red-700">נא לא להעלות צילומים מסווגים</h2>
+            <p className="text-sm text-slate-600">
+              ודאו שהקובץ אינו מכיל מידע מסווג לפני ההעלאה. צילום של הודעת שגיאה בלבד – בלי מסמכים או מידע רגיש ברקע.
+            </p>
+            <div className="flex justify-center gap-3">
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  warnRef.current?.close();
+                  fileRef.current?.click();
+                }}
+              >
+                הבנתי, בחירת קובץ
+              </button>
+              <button type="button" className="btn-secondary" onClick={() => warnRef.current?.close()}>
+                ביטול
+              </button>
+            </div>
+          </div>
+        </dialog>
+      </div>
 
       {/* Honeypot – hidden from humans, bots tend to fill it */}
       <div aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 overflow-hidden">

@@ -1,9 +1,6 @@
 import { z } from "zod";
 import { CATEGORY_KEYS, STATUS_KEYS, URGENCY_KEYS } from "./constants";
 
-// A serial number: a token of 5+ letters/digits that contains at least one digit.
-const SERIAL_RE = /(?=[A-Za-z0-9-]*\d)[A-Za-z0-9-]{5,}/;
-
 /** Request form schema. `floors` comes from the org settings (env). */
 export function makeTicketSchema(floors: string[]) {
   return z
@@ -32,13 +29,6 @@ export function makeTicketSchema(floors: string[]) {
       if (d.category === "other" && !d.category_other) {
         ctx.addIssue({ code: "custom", path: ["category_other"], message: "נא לפרט את סוג הפנייה" });
       }
-      if (d.category === "pc_install" && !SERIAL_RE.test(d.description)) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["description"],
-          message: "בבקשה להתקנת מחשב (הפצה) חובה לרשום מספר סיריאלי",
-        });
-      }
     })
     .transform((d) => ({
       ...d,
@@ -53,6 +43,24 @@ export const ticketUpdateSchema = z.object({
     .string()
     .transform((v) => (v === "" ? null : v))
     .pipe(z.uuid().nullable()),
+});
+
+export const transferSchema = z.object({
+  team: z.string().min(1),
+  note: z.string().trim().min(3, "חובה לכתוב הערת העברה").max(2000),
+});
+
+export const cancelSchema = z.object({
+  reason: z.string().trim().min(3, "חובה לכתוב את סיבת הביטול").max(2000),
+});
+
+export const feedbackSchema = z.object({
+  rating: z.coerce.number().int().min(1, "נא לבחור דירוג").max(5),
+  feedback: z.string().trim().max(2000).optional(),
+});
+
+export const reopenSchema = z.object({
+  message: z.string().trim().min(3, "נא לכתוב מדוע לפתוח מחדש").max(2000),
 });
 
 export const commentSchema = z.object({

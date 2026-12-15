@@ -1,17 +1,27 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { makeTicketSchema, fieldErrors } from "@/lib/validation";
 import { clientIpHash, checkAndRecord } from "@/lib/rate-limit";
-import { notifyNewTicket } from "@/lib/notify";
-import { RATE_LIMIT } from "@/lib/constants";
+import { emailRequester, emailTeam } from "@/lib/notifications";
+import { ATTACHMENT_MAX_BYTES, ATTACHMENT_TYPES, RATE_LIMIT } from "@/lib/constants";
 import { ORG } from "@/lib/org";
 
 export type SubmitState = {
   message?: string;
   errors?: Record<string, string>;
   values?: Record<string, string>;
+};
+
+const EXT: Record<string, string> = {
+  "image/png": "png",
+  "image/jpeg": "jpg",
+  "image/webp": "webp",
+  "image/gif": "gif",
+  "application/pdf": "pdf",
 };
 
 export async function submitTicket(_prev: SubmitState, formData: FormData): Promise<SubmitState> {
@@ -27,6 +37,15 @@ export async function submitTicket(_prev: SubmitState, formData: FormData): Prom
     return { errors: fieldErrors(parsed.error), values: raw, message: "נא לתקן את השדות המסומנים." };
   }
 
+  const file = formData.get("attachment");
+  const hasFile = file instanceof File && file.size > 0;
+  if (hasFile) {
+    if (file.size > ATTACHMENT_MAX_BYTES)
+      return { errors: { attachment: "הקובץ גדול מ-5MB" }, values: raw, message: "נא לתקן את השדות המסומנים." };
+    if (!ATTACHMENT_TYPES.includes(file.type))
+      return { errors: { attachment: "ניתן לצרף תמונה או PDF בלבד" }, values: raw, message: "נא לתקן את השדות המסומנים." };
+  }
+
   const db = createAdminClient();
 
   const allowed = await checkAndRecord(db, await clientIpHash());
@@ -37,9 +56,22 @@ export async function submitTicket(_prev: SubmitState, formData: FormData): Prom
     };
   }
 
+  let attachment_path: string | null = null;
+  if (hasFile) {
+    attachment_path = `${new Date().toISOString().slice(0, 7)}/${randomUUID()}.${EXT[file.type]}`;
+    const { error } = await db.storage
+      .from("attachments")
+      .upload(attachment_path, file, { contentType: file.type });
+    if (error) {
+      console.error("upload failed", error);
+      return { values: raw, message: "העלאת הקובץ נכשלה. נסו שוב או שלחו בלי קובץ." };
+    }
+  }
+
+  // The team is chosen by a database trigger from the request type (category_routing).
   const { data: ticket, error } = await db
     .from("tickets")
-    .insert(parsed.data)
+    .insert({ ...parsed.data, attachment_path })
     .select("id, tracking_token")
     .single();
 
@@ -48,7 +80,10 @@ export async function submitTicket(_prev: SubmitState, formData: FormData): Prom
     return { values: raw, message: "אירעה שגיאה בשמירת הפנייה. נסו שוב בעוד רגע." };
   }
 
-  await notifyNewTicket({ id: ticket.id, ...parsed.data });
+  // Non-blocking: the employee sees the confirmation page immediately.
+  after(async () => {
+    await Promise.all([emailRequester(ticket.id, { kind: "received" }), emailTeam(ticket.id)]);
+  });
 
   redirect(`/t/${ticket.tracking_token}?new=1`);
 }

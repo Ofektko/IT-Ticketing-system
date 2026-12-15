@@ -2,36 +2,71 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireStaff } from "@/lib/auth";
-import { addComment, updateTicket } from "../../actions";
+import { addComment, cancelTicket, transferTicket, updateTicket } from "../../actions";
 import {
-  categoryLabel, STATUSES, STATUS_STYLE, URGENCY_SHORT, URGENCY_STYLE, formatDate,
+  categoryLabel, SETTABLE_STATUSES, STATUSES, STATUS_STYLE, URGENCY_SHORT, URGENCY_STYLE, formatDate,
   type Status, type Urgency,
 } from "@/lib/constants";
 
-export default async function TicketPage({ params }: PageProps<"/admin/tickets/[id]">) {
+const KIND_LABEL: Record<string, string> = {
+  note: "הערה פנימית",
+  reply: "תשובה לפונה (גלויה)",
+  transfer: "העברה בין צוותים",
+  cancel: "ביטול (נשלח לפונה)",
+  reopen: "הפונה פתח מחדש",
+  feedback: "משוב מהפונה",
+  email: "תקלת מייל",
+};
+const KIND_STYLE: Record<string, string> = {
+  note: "border-amber-200 bg-amber-50",
+  reply: "border-blue-200 bg-blue-50",
+  transfer: "border-violet-200 bg-violet-50",
+  cancel: "border-slate-300 bg-slate-100",
+  reopen: "border-orange-200 bg-orange-50",
+  feedback: "border-green-200 bg-green-50",
+  email: "border-red-200 bg-red-50",
+};
+const SYSTEM_KINDS = ["status", "assign", "urgency"];
+
+export default async function TicketPage({ params, searchParams }: PageProps<"/admin/tickets/[id]">) {
   await requireStaff();
   const id = Number((await params).id);
   if (!Number.isInteger(id)) notFound();
+  const { error: errorMsg } = await searchParams;
 
   const supabase = await createClient();
-  const [{ data: t }, { data: events }, { data: techs }] = await Promise.all([
+  const [{ data: t }, { data: events }, { data: techs }, { data: teams }] = await Promise.all([
     supabase.from("tickets").select("*").eq("id", id).maybeSingle(),
     supabase
       .from("ticket_events")
       .select("id, kind, body, is_public, created_at, technicians(full_name)")
       .eq("ticket_id", id)
       .order("created_at"),
-    supabase.from("technicians").select("id, full_name").eq("active", true).order("full_name"),
+    supabase.from("technicians").select("id, full_name, team").eq("active", true).order("full_name"),
+    supabase.from("teams").select("slug, name").order("slug"),
   ]);
   if (!t) notFound();
+
+  let attachmentUrl: string | null = null;
+  if (t.attachment_path) {
+    const { data } = await supabase.storage.from("attachments").createSignedUrl(t.attachment_path, 600);
+    attachmentUrl = data?.signedUrl ?? null;
+  }
 
   const site = process.env.NEXT_PUBLIC_SITE_URL ?? "";
   const status = t.status as Status;
   const urgency = t.urgency as Urgency;
+  const teamName = teams?.find((x) => x.slug === t.team)?.name ?? t.team;
+  const otherTeams = (teams ?? []).filter((x) => x.slug !== t.team);
+  const teamTechs = (techs ?? []).filter((x) => x.team === t.team);
+  const statusOptions = status === "cancelled" ? [...SETTABLE_STATUSES, "cancelled" as Status] : SETTABLE_STATUSES;
 
   return (
-    <div className="space-y-4">
+    <div className="mx-auto max-w-7xl space-y-4">
       <Link href="/admin" className="text-sm text-blue-700 hover:underline">→ חזרה לרשימה</Link>
+      {errorMsg && (
+        <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{String(errorMsg)}</p>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
@@ -41,31 +76,41 @@ export default async function TicketPage({ params }: PageProps<"/admin/tickets/[
                 <p className="text-sm text-slate-500">פנייה #{t.id} · {formatDate(t.created_at)}</p>
                 <h1 className="text-xl font-bold">{categoryLabel(t.category, t.category_other)}</h1>
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
+                <span className="badge bg-violet-100 text-violet-800">צוות {teamName}</span>
                 <span className={`badge ${URGENCY_STYLE[urgency]}`}>{URGENCY_SHORT[urgency]}</span>
                 <span className={`badge ${STATUS_STYLE[status]}`}>{STATUSES[status]}</span>
               </div>
             </div>
             <p className="whitespace-pre-wrap rounded-lg bg-slate-50 p-4 text-sm leading-relaxed">{t.description}</p>
+            {attachmentUrl && (
+              <a href={attachmentUrl} target="_blank" rel="noopener noreferrer" className="btn-secondary">
+                📎 צפייה בקובץ המצורף
+              </a>
+            )}
+            {status === "cancelled" && t.cancel_reason && (
+              <p className="rounded-lg bg-slate-100 p-3 text-sm"><b>סיבת הביטול:</b> {t.cancel_reason}</p>
+            )}
           </div>
 
           <div className="card">
-            <h2 className="mb-3 font-semibold">היסטוריה ותגובות</h2>
+            <h2 className="mb-3 font-semibold">היסטוריה והערות</h2>
             <ul className="space-y-3">
               {events?.map((e) => {
-                const author = (e.technicians as unknown as { full_name: string } | null)?.full_name ?? "מערכת";
-                const isSystem = ["status", "assign", "urgency"].includes(e.kind);
+                const author =
+                  (e.technicians as unknown as { full_name: string } | null)?.full_name ??
+                  (["reopen", "feedback"].includes(e.kind) ? t.requester_name : "מערכת");
+                if (SYSTEM_KINDS.includes(e.kind)) {
+                  return (
+                    <li key={e.id} className="text-xs text-slate-500">
+                      {author}: {e.body} · {formatDate(e.created_at)}
+                    </li>
+                  );
+                }
                 return (
-                  <li key={e.id} className={
-                    isSystem ? "text-xs text-slate-500"
-                      : `rounded-lg p-3 text-sm ${e.is_public ? "border border-blue-200 bg-blue-50" : "border border-amber-200 bg-amber-50"}`
-                  }>
-                    {!isSystem && (
-                      <p className="mb-1 text-xs font-medium text-slate-600">
-                        {author} · {e.is_public ? "תשובה לפונה (גלויה)" : "הערה פנימית"}
-                      </p>
-                    )}
-                    <p className="whitespace-pre-wrap">{isSystem ? `${author}: ${e.body}` : e.body}</p>
+                  <li key={e.id} className={`rounded-lg border p-3 text-sm ${KIND_STYLE[e.kind] ?? ""}`}>
+                    <p className="mb-1 text-xs font-medium text-slate-600">{author} · {KIND_LABEL[e.kind] ?? e.kind}</p>
+                    <p className="whitespace-pre-wrap">{e.body}</p>
                     <p className="mt-1 text-xs text-slate-400">{formatDate(e.created_at)}</p>
                   </li>
                 );
@@ -96,8 +141,9 @@ export default async function TicketPage({ params }: PageProps<"/admin/tickets/[
             <div>
               <label className="label" htmlFor="status">סטטוס</label>
               <select id="status" name="status" defaultValue={status} className="field">
-                {Object.entries(STATUSES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                {statusOptions.map((k) => <option key={k} value={k}>{STATUSES[k]}</option>)}
               </select>
+              <p className="mt-1 text-xs text-slate-500">סימון &quot;טופלה&quot; שולח לפונה מייל עם בקשה לדירוג.</p>
             </div>
             <div>
               <label className="label" htmlFor="urgency">דחיפות</label>
@@ -106,24 +152,72 @@ export default async function TicketPage({ params }: PageProps<"/admin/tickets/[
               </select>
             </div>
             <div>
-              <label className="label" htmlFor="assigned_to">מטפל</label>
+              <label className="label" htmlFor="assigned_to">גורם מטפל (צוות {teamName})</label>
               <select id="assigned_to" name="assigned_to" defaultValue={t.assigned_to ?? ""} className="field">
                 <option value="">— לא משויך —</option>
-                {techs?.map((x) => <option key={x.id} value={x.id}>{x.full_name}</option>)}
+                {teamTechs.map((x) => <option key={x.id} value={x.id}>{x.full_name}</option>)}
               </select>
             </div>
             <button className="btn w-full">שמירה</button>
           </form>
 
+          {otherTeams.length > 0 && (
+            <form action={transferTicket.bind(null, t.id)} className="card space-y-3">
+              <h2 className="font-semibold">העברה לצוות אחר</h2>
+              {otherTeams.length === 1 ? (
+                <input type="hidden" name="team" value={otherTeams[0].slug} />
+              ) : (
+                <select name="team" className="field" required defaultValue="">
+                  <option value="" disabled>בחרו צוות…</option>
+                  {otherTeams.map((x) => <option key={x.slug} value={x.slug}>{x.name}</option>)}
+                </select>
+              )}
+              <textarea
+                name="note"
+                rows={2}
+                required
+                minLength={3}
+                maxLength={2000}
+                className="field"
+                placeholder="הערת העברה (חובה) – למה מעבירים?"
+              />
+              <button className="btn w-full bg-violet-600 hover:bg-violet-700">
+                העברה לצוות {otherTeams.length === 1 ? otherTeams[0].name : ""}
+              </button>
+            </form>
+          )}
+
+          {status !== "cancelled" && (
+            <details className="card">
+              <summary className="cursor-pointer font-semibold text-red-700">ביטול פנייה</summary>
+              <form action={cancelTicket.bind(null, t.id)} className="mt-3 space-y-3">
+                <textarea
+                  name="reason"
+                  rows={3}
+                  required
+                  minLength={3}
+                  maxLength={2000}
+                  className="field"
+                  placeholder="סיבת הביטול (חובה) – תישלח לפונה במייל"
+                />
+                <button className="btn w-full bg-red-600 hover:bg-red-700">ביטול הפנייה ושליחת מייל לפונה</button>
+              </form>
+            </details>
+          )}
+
           <div className="card space-y-2 text-sm">
             <h2 className="font-semibold">פרטי הפונה</h2>
-            <Row k="שם" v={t.requester_name} />
-            <Row k="טלפון" v={t.requester_phone} ltr link={t.requester_phone ? `tel:${t.requester_phone}` : undefined} />
-            <Row k="מייל" v={t.requester_email} ltr link={t.requester_email ? `mailto:${t.requester_email}?subject=${encodeURIComponent(`פנייה #${t.id}: ${categoryLabel(t.category, t.category_other)}`)}` : undefined} />
+            <Row k="שם מלא" v={t.requester_name} />
+            <Row k="טלפון" v={t.requester_phone} ltr link={`tel:${t.requester_phone}`} />
+            <Row k="מייל" v={t.requester_email} ltr link={t.requester_email ? `mailto:${t.requester_email}?subject=${encodeURIComponent(`פנייה #${t.id}`)}` : undefined} />
             <Row k="קומה" v={t.floor} />
             <Row k="חדר / אזור" v={t.room} />
             <Row k="תגובה ראשונה" v={formatDate(t.first_response_at)} />
-            <Row k="נפתרה" v={formatDate(t.resolved_at)} />
+            <Row k="טופלה" v={formatDate(t.resolved_at)} />
+            {t.rating && <Row k="דירוג" v={`${"★".repeat(t.rating)} (${t.rating}/5)`} />}
+            {!t.requester_email && (
+              <p className="rounded bg-amber-50 p-2 text-xs text-amber-900">הפונה לא השאיר מייל – הודעות סיום/ביטול לא יישלחו.</p>
+            )}
             <p className="pt-2 text-xs text-slate-500">
               קישור מעקב לפונה:
               <span className="mt-1 block break-all rounded bg-slate-100 p-2 font-mono" dir="ltr">{site}/t/{t.tracking_token}</span>

@@ -3,26 +3,25 @@
 
 export const CATEGORIES = {
   pc_connect: "חיבור מחשב",
-  login_issue: "לא מצליח להתחבר למחשב",
+  login_issue: "לא מצליח להתחבר למחשב (נא לצרף הודעת שגיאה)",
   screen: "בעיה במסך",
   web_access: "בעיה בגישה לאתרים",
   pc_install: "התקנת מחשב (הפצה)",
   software_install: "התקנת תוכנה",
-  phone: "טלפון",
+  phone: "תקלת טלפוניה",
   scanner: "סורק",
   printer: "מדפסת",
   new_user: "פתיחת יוזר",
   workstation_move: "בקשה להעברת עמדות",
   hardware: "בעיית חומרה",
-  email: "מייל",
+  office: "Office",
   local_admin: "בקשה לאדמין מקומי",
   other: "אחר",
 } as const;
 
 /** Extra guidance shown in the form when a category is selected. */
 export const CATEGORY_HINTS: Partial<Record<Category, string>> = {
-  login_issue: "נא לרשום בתיאור את הודעת השגיאה המדויקת שמופיעה.",
-  pc_install: "חובה לרשום בתיאור את המספר הסיריאלי של המחשב.",
+  login_issue: "נא לצרף צילום של הודעת השגיאה, או להעתיק את הטקסט שלה לתיאור.",
   web_access: "נא לרשום בתיאור את שם הרשת ואת האתרים שלא נגישים.",
   new_user: "נא לפרט בתיאור את ההיררכיה הרצויה של היוזר.",
 };
@@ -51,8 +50,8 @@ export const STATUSES = {
   new: "חדשה",
   in_progress: "בטיפול",
   waiting: "ממתינה למשתמש",
-  resolved: "נפתרה",
-  closed: "סגורה",
+  resolved: "טופלה",
+  cancelled: "בוטלה",
 } as const;
 
 export type Category = keyof typeof CATEGORIES;
@@ -63,13 +62,15 @@ export const CATEGORY_KEYS = Object.keys(CATEGORIES) as [Category, ...Category[]
 export const URGENCY_KEYS = Object.keys(URGENCIES) as [Urgency, ...Urgency[]];
 export const STATUS_KEYS = Object.keys(STATUSES) as [Status, ...Status[]];
 export const OPEN_STATUSES: Status[] = ["new", "in_progress", "waiting"];
+/** Statuses a technician can pick directly (cancelling has its own form with a mandatory reason). */
+export const SETTABLE_STATUSES: Status[] = ["new", "in_progress", "waiting", "resolved"];
 
 export const STATUS_STYLE: Record<Status, string> = {
   new: "bg-blue-100 text-blue-800",
   in_progress: "bg-amber-100 text-amber-800",
   waiting: "bg-purple-100 text-purple-800",
   resolved: "bg-green-100 text-green-800",
-  closed: "bg-gray-200 text-gray-700",
+  cancelled: "bg-gray-200 text-gray-700",
 };
 
 export const URGENCY_STYLE: Record<Urgency, string> = {
@@ -78,6 +79,9 @@ export const URGENCY_STYLE: Record<Urgency, string> = {
   high: "bg-orange-100 text-orange-800",
   critical: "bg-red-600 text-white",
 };
+
+export const ATTACHMENT_MAX_BYTES = 5 * 1024 * 1024;
+export const ATTACHMENT_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif", "application/pdf"];
 
 // Per public IP. In an office all users often share ONE public IP (NAT),
 // so keep this generous. Override with RATE_LIMIT_MAX.

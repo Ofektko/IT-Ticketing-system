@@ -8,7 +8,7 @@ export default async function DashLayout({ children }: LayoutProps<"/admin">) {
   return (
     <div className="flex min-h-full flex-1 flex-col">
       <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3">
+        <div className="mx-auto flex max-w-[110rem] items-center justify-between gap-4 px-4 py-3">
           <Link href="/admin" className="flex items-center gap-2 font-bold">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-white">🛠️</span>
             {ORG.shortName}
@@ -21,7 +21,7 @@ export default async function DashLayout({ children }: LayoutProps<"/admin">) {
           </div>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6">{children}</main>
+      <main className="mx-auto w-full max-w-[110rem] flex-1 px-4 py-6">{children}</main>
     </div>
   );
 }

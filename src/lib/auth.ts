@@ -8,6 +8,7 @@ export type Staff = {
   full_name: string;
   email: string;
   role: "admin" | "tech";
+  team: string;
 };
 
 /**
@@ -23,10 +24,10 @@ export const requireStaff = cache(async (): Promise<Staff> => {
 
   const { data: staff } = await supabase
     .from("technicians")
-    .select("id, full_name, email, role, active")
+    .select("id, full_name, email, role, team, active")
     .eq("id", user.id)
     .maybeSingle();
 
   if (!staff || !staff.active) redirect("/admin/login?error=not_staff");
-  return { id: staff.id, full_name: staff.full_name, email: staff.email, role: staff.role };
+  return { id: staff.id, full_name: staff.full_name, email: staff.email, role: staff.role, team: staff.team };
 });
