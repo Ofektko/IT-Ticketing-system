@@ -82,11 +82,21 @@ export const handlerNameSchema = z.object({
   full_name: z.string().trim().min(2, "שם קצר מדי").max(80, "שם ארוך מדי"),
 });
 
+const PHONE = /^[\d\s+*#()-]{2,}$/;
 const optional = (max: number) =>
   z.string().trim().max(max).transform((v) => (v === "" ? null : v));
 
 export const teamContactSchema = z.object({
-  contact_phone: optional(40).refine((v) => v === null || /^[\d\s+*#()-]{3,}$/.test(v), "מספר טלפון לא תקין"),
-  contact_email: optional(120).refine((v) => v === null || z.email().safeParse(v).success, "כתובת מייל לא תקינה"),
+  contact_red_phone: optional(40).refine((v) => v === null || PHONE.test(v), "מספר טלפון אדום לא תקין"),
+  contact_voip: optional(40).refine((v) => v === null || PHONE.test(v), "מספר VoIP לא תקין"),
   contact_note: optional(200),
 });
+
+export const passwordSchema = z
+  .object({
+    current: z.string().min(1, "נא להזין את הסיסמה הנוכחית"),
+    next: z.string().min(10, "הסיסמה החדשה חייבת להכיל לפחות 10 תווים").max(72, "הסיסמה ארוכה מדי"),
+    confirm: z.string(),
+  })
+  .refine((d) => d.next === d.confirm, { message: "הסיסמאות החדשות אינן תואמות", path: ["confirm"] })
+  .refine((d) => d.next !== d.current, { message: "הסיסמה החדשה זהה לנוכחית", path: ["next"] });

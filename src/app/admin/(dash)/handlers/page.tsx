@@ -1,7 +1,8 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireStaff } from "@/lib/auth";
-import { addHandler, setHandlerActive, updateTeamContact } from "./actions";
+import { ConfirmButton } from "@/components/confirm-button";
+import { addHandler, deleteHandler, renameHandler, setHandlerActive, updateTeamContact } from "./actions";
 
 export const metadata = { title: "הגדרות" };
 
@@ -13,7 +14,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/admin/h
   const supabase = await createClient();
   const [{ data: handlers }, { data: teams }] = await Promise.all([
     supabase.from("handlers").select("id, full_name, active").order("active", { ascending: false }).order("full_name"),
-    supabase.from("teams").select("slug, name, contact_phone, contact_email, contact_note").order("slug"),
+    supabase.from("teams").select("slug, name, contact_red_phone, contact_voip, contact_note").order("slug"),
   ]);
 
   return (
@@ -31,16 +32,18 @@ export default async function SettingsPage({ searchParams }: PageProps<"/admin/h
           {teams?.map((t) => (
             <form key={t.slug} action={updateTeamContact.bind(null, t.slug)} className="card space-y-3">
               <h3 className="font-semibold">צוות {t.name}</h3>
-              <div>
-                <label className="label" htmlFor={`phone-${t.slug}`}>טלפון</label>
-                <input id={`phone-${t.slug}`} name="contact_phone" defaultValue={t.contact_phone ?? ""} className="field" dir="ltr" inputMode="tel" maxLength={40} />
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="label" htmlFor={`red-${t.slug}`}>טלפון אדום</label>
+                  <input id={`red-${t.slug}`} name="contact_red_phone" defaultValue={t.contact_red_phone ?? ""} className="field" dir="ltr" inputMode="tel" maxLength={40} />
+                </div>
+                <div>
+                  <label className="label" htmlFor={`voip-${t.slug}`}>VoIP</label>
+                  <input id={`voip-${t.slug}`} name="contact_voip" defaultValue={t.contact_voip ?? ""} className="field" dir="ltr" inputMode="tel" maxLength={40} />
+                </div>
               </div>
               <div>
-                <label className="label" htmlFor={`email-${t.slug}`}>מייל</label>
-                <input id={`email-${t.slug}`} name="contact_email" type="email" defaultValue={t.contact_email ?? ""} className="field" dir="ltr" maxLength={120} />
-              </div>
-              <div>
-                <label className="label" htmlFor={`note-${t.slug}`}>הערה (למשל שעות זמינות)</label>
+                <label className="label" htmlFor={`note-${t.slug}`}>שעות זמינות</label>
                 <input id={`note-${t.slug}`} name="contact_note" defaultValue={t.contact_note ?? ""} className="field" maxLength={200} />
               </div>
               <button className="btn w-full">שמירה</button>
@@ -53,7 +56,9 @@ export default async function SettingsPage({ searchParams }: PageProps<"/admin/h
         <div>
           <h2 className="text-lg font-bold">גורמים מטפלים</h2>
           <p className="text-sm text-slate-600">
-            השמות ברשימת &quot;גורם מטפל&quot;. שם מוסתר לא יופיע לבחירה, אבל יישאר בפניות שכבר טופלו (לצורך הסטטיסטיקה).
+            השמות ברשימת &quot;גורם מטפל&quot;. לשינוי שם – עורכים ולוחצים ✓.
+            <b> הסתרה</b> – השם לא יופיע לבחירה אבל יישאר בפניות שטופלו (מומלץ למי שעזב).
+            <b> מחיקה</b> – הסרה לצמיתות, גם מהפניות ומהסטטיסטיקה (מתאים לשם שנוסף בטעות).
           </p>
         </div>
         <form action={addHandler} className="card flex items-end gap-3">
@@ -65,10 +70,29 @@ export default async function SettingsPage({ searchParams }: PageProps<"/admin/h
         </form>
         <ul className="card divide-y divide-slate-100 p-0">
           {handlers?.map((h) => (
-            <li key={h.id} className="flex items-center justify-between px-5 py-2.5">
-              <span className={h.active ? "" : "text-slate-400 line-through"}>{h.full_name}</span>
+            <li key={h.id} className="flex flex-wrap items-center gap-2 px-4 py-2.5">
+              <form action={renameHandler.bind(null, h.id)} className="flex min-w-48 flex-1 items-center gap-2">
+                <input
+                  name="full_name"
+                  defaultValue={h.full_name}
+                  aria-label={`שם: ${h.full_name}`}
+                  required
+                  minLength={2}
+                  maxLength={80}
+                  className={`field py-1.5 ${h.active ? "" : "text-slate-400 line-through"}`}
+                />
+                <button className="btn-secondary px-3 py-1.5 text-sm" title="שמירת שם">✓</button>
+              </form>
               <form action={setHandlerActive.bind(null, h.id, !h.active)}>
-                <button className="btn-secondary py-1 text-sm">{h.active ? "הסתרה" : "החזרה לרשימה"}</button>
+                <button className="btn-secondary py-1.5 text-sm">{h.active ? "הסתרה" : "החזרה"}</button>
+              </form>
+              <form action={deleteHandler.bind(null, h.id)}>
+                <ConfirmButton
+                  message={`למחוק לצמיתות את "${h.full_name}"?\nפניות שמשויכות לשם יישארו ללא גורם מטפל, גם בסטטיסטיקה.`}
+                  className="btn-secondary border-red-200 py-1.5 text-sm text-red-700 hover:bg-red-50"
+                >
+                  מחיקה
+                </ConfirmButton>
               </form>
             </li>
           ))}
