@@ -9,6 +9,25 @@ const STORAGE_KEY = "helpdesk:requester";
 
 type MoveApprover = { name: string; title: string; phone: string };
 
+/** Icon + pastel tile per request type (purely decorative). */
+const CATEGORY_ICON: Record<string, [string, string]> = {
+  pc_connect: ["💻", "bg-violet-100"],
+  login_issue: ["🔐", "bg-sky-100"],
+  screen: ["🖥️", "bg-blue-100"],
+  web_access: ["🌐", "bg-green-100"],
+  pc_install: ["📦", "bg-amber-100"],
+  software_install: ["🧩", "bg-sky-100"],
+  phone: ["☎️", "bg-red-100"],
+  scanner: ["📠", "bg-purple-100"],
+  printer: ["🖨️", "bg-amber-100"],
+  new_user: ["👤", "bg-violet-100"],
+  workstation_move: ["🚚", "bg-blue-100"],
+  hardware: ["🔧", "bg-orange-100"],
+  office: ["📝", "bg-sky-100"],
+  local_admin: ["🛡️", "bg-green-100"],
+  other: ["💬", "bg-slate-100"],
+};
+
 export function TicketForm({ floors, moveApprover }: { floors: string[]; moveApprover: MoveApprover }) {
   const [state, action, pending] = useActionState<SubmitState, FormData>(submitTicket, {});
   const formRef = useRef<HTMLFormElement>(null);
@@ -128,7 +147,7 @@ export function TicketForm({ floors, moveApprover }: { floors: string[]; moveApp
           {Object.entries(CATEGORIES).map(([k, label]) => (
             <label
               key={k}
-              className="flex min-h-12 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm leading-snug transition hover:border-blue-300 hover:bg-blue-50/40 has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50 has-[:checked]:font-semibold has-[:checked]:text-blue-900 has-[:checked]:ring-2 has-[:checked]:ring-blue-100"
+              className="flex min-h-12 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-surface px-3 py-2 text-sm leading-snug transition hover:border-violet-300 hover:bg-violet-50/40 has-[:checked]:border-violet-500 has-[:checked]:bg-violet-50 has-[:checked]:font-semibold has-[:checked]:ring-2 has-[:checked]:ring-violet-200 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-violet-400"
             >
               <input
                 type="radio"
@@ -142,9 +161,12 @@ export function TicketForm({ floors, moveApprover }: { floors: string[]; moveApp
                     moveRef.current?.showModal();
                   }
                 }}
-                className="h-4 w-4 shrink-0 accent-blue-600"
+                className="sr-only"
                 required
               />
+              <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-base ${CATEGORY_ICON[k]?.[1] ?? "bg-slate-100"}`} aria-hidden>
+                {CATEGORY_ICON[k]?.[0] ?? "❔"}
+              </span>
               {label}
             </label>
           ))}
@@ -238,7 +260,7 @@ export function TicketForm({ floors, moveApprover }: { floors: string[]; moveApp
         ) : (
           <button
             type="button"
-            className="flex w-full flex-col items-center gap-1 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 px-4 py-4 text-sm text-slate-600 transition hover:border-blue-400 hover:bg-blue-50/50"
+            className="flex w-full flex-col items-center gap-1 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 px-4 py-4 text-sm text-slate-600 transition hover:border-violet-400 hover:bg-violet-50/50"
             onClick={() => warnRef.current?.showModal()}
           >
             <span className="text-xl">📎</span>
@@ -343,7 +365,7 @@ export function TicketForm({ floors, moveApprover }: { floors: string[]; moveApp
 
       <button
         type="submit"
-        className="btn w-full bg-gradient-to-l from-blue-600 to-indigo-600 py-3.5 text-lg shadow-lg shadow-blue-600/20 hover:from-blue-700 hover:to-indigo-700"
+        className="btn w-full rounded-2xl py-3.5 text-lg shadow-lg shadow-violet-600/25"
         disabled={pending}
       >
         {pending ? "שולח…" : "שליחת פנייה"}
@@ -355,7 +377,7 @@ export function TicketForm({ floors, moveApprover }: { floors: string[]; moveApp
 function Section({ n, title }: { n: number; title: string }) {
   return (
     <div className="flex items-center gap-2 border-b border-slate-100 pb-2 pt-1">
-      <span className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-600 text-xs font-bold text-white">{n}</span>
+      <span className="flex h-6 w-6 items-center justify-center bg-brand-soft rounded-full text-xs font-bold text-white">{n}</span>
       <h2 className="text-base font-bold text-slate-800">{title}</h2>
     </div>
   );

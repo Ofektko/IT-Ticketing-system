@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { notFound } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { STATUSES, STATUS_BAR, STATUS_STYLE, STATUS_TEXT, categoryLabel, formatDate, type Status } from "@/lib/constants";
@@ -51,10 +52,15 @@ export default async function TrackPage({ params, searchParams }: PageProps<"/t/
   const done = sp.done;
 
   return (
-    <div className="relative flex-1 overflow-hidden">
-    <div aria-hidden className="absolute inset-x-0 top-0 -z-10 h-56 bg-gradient-to-b from-blue-600 to-indigo-600" />
-    <main className="mx-auto w-full max-w-2xl px-4 pt-8 pb-12 sm:pt-12">
-      <p className="mb-5 text-center text-lg font-bold text-white">מעקב אחר הפנייה</p>
+    <div className="relative flex-1">
+    <main className="mx-auto w-full max-w-2xl px-4 pt-6 pb-12 sm:pt-10">
+      <header className="mb-5 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="bg-brand-soft flex h-11 w-11 items-center justify-center rounded-2xl text-2xl shadow-lg shadow-violet-500/30">🛠️</div>
+          <p className="text-brand text-xl font-extrabold">מעקב אחר הפנייה</p>
+        </div>
+        <ThemeToggle />
+      </header>
       {sp.new && (
         <Banner tone="green" title="הפנייה נשלחה בהצלחה ✓">
           מספר הפנייה שלך: <b>#{t.id}</b>. שמרו את הקישור לעמוד הזה (סימנייה / העתקה) כדי לעקוב אחר הטיפול.
@@ -210,7 +216,7 @@ function ContactItem({ label, value, href }: { label: string; value: string; hre
       {href && <span className="ms-auto text-xs font-semibold text-blue-700">חיוג 📞</span>}
     </>
   );
-  const cls = "flex items-center gap-2 rounded-xl bg-white px-3 py-2 ring-1 ring-blue-100";
+  const cls = "flex items-center gap-2 rounded-xl bg-surface px-3 py-2 ring-1 ring-blue-100";
   return href ? <a href={href} className={`${cls} transition hover:ring-blue-300`}>{inner}</a> : <span className={cls}>{inner}</span>;
 }
 

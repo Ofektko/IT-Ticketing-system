@@ -9,7 +9,7 @@ export default function Loading() {
         {[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="h-20 rounded-2xl bg-slate-200/70" />)}
       </div>
       <div className="h-16 rounded-2xl bg-slate-200/70" />
-      <div className="space-y-2 rounded-2xl bg-white p-4 shadow-sm">
+      <div className="space-y-2 rounded-2xl bg-surface p-4 shadow-sm">
         {[0, 1, 2, 3, 4, 5, 6].map((i) => <div key={i} className="h-8 rounded-lg bg-slate-100" />)}
       </div>
     </div>

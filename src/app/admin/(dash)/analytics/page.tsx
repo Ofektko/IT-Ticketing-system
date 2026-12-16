@@ -147,7 +147,7 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/admin/
               <Link
                 key={p.label}
                 href={qs({ from: p.from, to: p.to })}
-                className={`rounded-full px-4 py-1.5 text-sm font-semibold transition ${active ? "bg-gradient-to-l from-blue-600 to-indigo-600 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}
+                className={`rounded-full px-4 py-1.5 text-sm font-semibold transition ${active ? "bg-brand text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}
               >
                 {p.label}
               </Link>
@@ -477,7 +477,7 @@ function FeedbackList({ all, filter, qs, teamNames }: {
           <Link
             key={t.key}
             href={qs(t.key)}
-            className={`rounded-full px-3 py-1 text-sm font-semibold ${filter === t.key ? "bg-slate-800 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}
+            className={`rounded-full px-3 py-1 text-sm font-semibold ${filter === t.key ? "bg-brand text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}
           >
             {t.label}
           </Link>
@@ -560,7 +560,7 @@ function ReopenList({ reopens, teamNames }: { reopens: Analytics["reopens"]; tea
                 <p className="mt-3 text-slate-600"><span className="font-semibold">משוב שנכתב לפני הפתיחה: </span>{r.prev_feedback}</p>
               )}
               {r.message && (
-                <p className="mt-3 rounded-lg bg-white p-3 whitespace-pre-wrap ring-1 ring-orange-100">
+                <p className="mt-3 rounded-lg bg-surface p-3 whitespace-pre-wrap ring-1 ring-orange-100">
                   <span className="font-semibold">סיבת הפתיחה מחדש: </span>{r.message}
                 </p>
               )}

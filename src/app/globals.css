@@ -1,9 +1,13 @@
 @import "tailwindcss";
 
+/* Dark mode follows a class on <html> (set from the visitor's saved choice; light by default). */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
-  /* Calibri is installed on Windows/Office machines; Carlito is its metric-compatible twin on Linux.
-     Other devices (phones) fall back to their system font. */
-  --font-sans: Calibri, Carlito, "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+  /* Rubik (self-hosted by next/font) – rounded, modern, very readable in Hebrew. */
+  --font-sans: var(--font-rubik), "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+  /* card / input surface: white in light mode, deep violet-navy in dark mode */
+  --color-surface: #ffffff;
 }
 
 @layer base {
@@ -14,34 +18,144 @@
   }
 }
 
+/* ------------------------------------------------------------------ Aurora look */
+
 body {
-  @apply bg-slate-50 text-slate-900;
-  font-size: 1.0625rem; /* Calibri runs small; nudge the base size up */
+  @apply text-slate-900;
+  background-color: #f7f5ff;
+  background-image:
+    radial-gradient(55% 38% at 92% 0%, #e9d5ff 0, transparent 70%),
+    radial-gradient(50% 35% at 0% 12%, #bae6fd 0, transparent 70%),
+    radial-gradient(60% 40% at 50% 100%, #c7d2fe66 0, transparent 70%);
+  background-attachment: fixed;
+}
+.dark body {
+  background-color: #0f0b1f;
+  background-image:
+    radial-gradient(55% 38% at 92% 0%, #6d28d955 0, transparent 70%),
+    radial-gradient(50% 35% at 0% 12%, #0369a140 0, transparent 70%),
+    radial-gradient(60% 40% at 50% 100%, #4338ca26 0, transparent 70%);
 }
 
 /* Component classes live in the components layer so utilities (e.g. bg-red-600) can override them. */
 @layer components {
   .field {
-    @apply w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-[0.95rem] transition
-      placeholder:text-slate-400 hover:border-slate-300
-      focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-100 focus:outline-none;
+    @apply w-full rounded-xl border border-slate-200 bg-surface/85 px-3.5 py-2.5 text-[0.95rem] transition
+      placeholder:text-slate-400 hover:border-violet-200
+      focus:border-violet-400 focus:bg-surface focus:ring-4 focus:ring-violet-100 focus:outline-none
+      dark:bg-slate-50 dark:focus:bg-slate-50;
   }
   .label {
     @apply mb-1.5 block text-sm font-semibold text-slate-700;
   }
+  /* Primary button: the purple → sky-blue brand gradient. A colour utility (bg-red-600 …) replaces it. */
   .btn {
-    @apply inline-flex items-center justify-center rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold
-      text-white shadow-sm transition hover:bg-blue-700 active:scale-[0.98]
+    @apply inline-flex items-center justify-center rounded-xl bg-violet-600 px-4 py-2 text-sm font-semibold
+      text-white shadow-sm shadow-violet-600/20 transition hover:brightness-110 active:scale-[0.98]
       disabled:cursor-not-allowed disabled:opacity-60;
+    background-image: linear-gradient(to left, #7c3aed, #0284c7);
+  }
+  .btn[class*=" bg-"] {
+    background-image: none;
   }
   .btn-secondary {
-    @apply inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2
-      text-sm font-medium text-slate-700 transition hover:bg-slate-100;
+    @apply inline-flex items-center justify-center rounded-xl border border-slate-200 bg-surface/80 px-4 py-2
+      text-sm font-medium text-slate-700 transition hover:bg-surface;
   }
+  /* "Glass" card */
   .card {
-    @apply rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm shadow-slate-900/5;
+    @apply rounded-3xl border border-white bg-white/80 p-5 shadow-[0_10px_30px_-14px_rgb(124_58_237/0.25)]
+      backdrop-blur-xl dark:border-white/10 dark:bg-[#1b1532]/75 dark:shadow-none;
   }
   .badge {
     @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap;
   }
 }
+
+@layer utilities {
+  .bg-brand {
+    background-image: linear-gradient(to left, #7c3aed, #0284c7);
+  }
+  .bg-brand-soft {
+    background-image: linear-gradient(135deg, #8b5cf6, #38bdf8);
+  }
+  .text-brand {
+    background-image: linear-gradient(to left, #6d28d9, #0284c7);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .dark .text-brand {
+    background-image: linear-gradient(to left, #c4b5fd, #7dd3fc);
+  }
+}
+
+/* ------------------------------------------------------------------ Dark mode
+   The pages are written with Tailwind's light palette. In dark mode we re-point that palette:
+   - neutrals (slate/gray) are inverted, so "light background / dark text" becomes the opposite;
+   - pale tints (50–200) become deep, translucent versions of the same hue (badges, banners);
+   - strong text colours (600–950) become light versions of the same hue (readable on dark).
+   Solid colours (300–700 backgrounds: buttons, status bars) are left as they are. */
+
+.dark {
+  color-scheme: dark;
+  --color-surface: #1b1532;
+
+  --color-slate-50: #151129;
+  --color-slate-100: #1d1836;
+  --color-slate-200: #2b2548;
+  --color-slate-300: #3d365f;
+  --color-slate-400: #7a7399;
+  --color-slate-500: #9b95b8;
+  --color-slate-600: #b6b1cf;
+  --color-slate-700: #cfcbe3;
+  --color-slate-800: #e2dff0;
+  --color-slate-900: #f1effa;
+  --color-slate-950: #faf9ff;
+  --color-gray-100: #1d1836;
+  --color-gray-700: #cfcbe3;
+
+  /* pale tints → deep translucent tints of the same hue */
+  --color-red-50: oklch(0.637 0.237 25.331 / 0.12);
+  --color-red-100: oklch(0.637 0.237 25.331 / 0.2);
+  --color-red-200: oklch(0.637 0.237 25.331 / 0.35);
+  --color-orange-50: oklch(0.705 0.213 47.604 / 0.12);
+  --color-orange-100: oklch(0.705 0.213 47.604 / 0.2);
+  --color-orange-200: oklch(0.705 0.213 47.604 / 0.35);
+  --color-amber-50: oklch(0.769 0.188 70.08 / 0.12);
+  --color-amber-100: oklch(0.769 0.188 70.08 / 0.2);
+  --color-amber-200: oklch(0.769 0.188 70.08 / 0.35);
+  --color-green-50: oklch(0.723 0.219 149.579 / 0.12);
+  --color-green-100: oklch(0.723 0.219 149.579 / 0.2);
+  --color-green-200: oklch(0.723 0.219 149.579 / 0.35);
+  --color-sky-50: oklch(0.685 0.169 237.323 / 0.12);
+  --color-sky-100: oklch(0.685 0.169 237.323 / 0.2);
+  --color-sky-200: oklch(0.685 0.169 237.323 / 0.35);
+  --color-blue-50: oklch(0.623 0.214 259.815 / 0.12);
+  --color-blue-100: oklch(0.623 0.214 259.815 / 0.2);
+  --color-blue-200: oklch(0.623 0.214 259.815 / 0.35);
+  --color-violet-50: oklch(0.606 0.25 292.717 / 0.14);
+  --color-violet-100: oklch(0.606 0.25 292.717 / 0.22);
+  --color-violet-200: oklch(0.606 0.25 292.717 / 0.38);
+  --color-purple-50: oklch(0.627 0.265 303.9 / 0.12);
+  --color-purple-100: oklch(0.627 0.265 303.9 / 0.2);
+  --color-purple-200: oklch(0.627 0.265 303.9 / 0.35);
+}
+
+.dark dialog::backdrop {
+  background-color: rgb(0 0 0 / 0.6);
+}
+.dark dialog {
+  color: var(--color-slate-900);
+}
+
+/* strong coloured text → light shade of the same hue */
+.dark :is(.text-red-600, .text-red-700, .text-red-800, .text-red-900) { color: var(--color-red-300); }
+.dark :is(.text-orange-700, .text-orange-800) { color: var(--color-orange-300); }
+.dark :is(.text-amber-700, .text-amber-800, .text-amber-900) { color: var(--color-amber-300); }
+.dark :is(.text-green-700, .text-green-800, .text-green-900) { color: var(--color-green-300); }
+.dark :is(.text-sky-800) { color: var(--color-sky-300); }
+.dark :is(.text-blue-600, .text-blue-700, .text-blue-800, .text-blue-900) { color: var(--color-blue-300); }
+.dark :is(.text-violet-700, .text-violet-800) { color: var(--color-violet-300); }
+.dark :is(.text-purple-700, .text-purple-800, .text-purple-900) { color: var(--color-purple-300); }
+.dark :is(.hover\:text-blue-700:hover, .hover\:text-blue-800:hover) { color: var(--color-blue-200); }

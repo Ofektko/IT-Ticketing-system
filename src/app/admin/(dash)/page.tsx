@@ -102,7 +102,7 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
           <Link
             key={slug}
             href={href({ team: slug })}
-            className={`rounded-full px-5 py-2 text-sm font-semibold transition ${team === slug ? "bg-gradient-to-l from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-600/20" : "bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-100"}`}
+            className={`rounded-full px-5 py-2 text-sm font-semibold transition ${team === slug ? "bg-brand text-white shadow-md shadow-violet-600/20" : "bg-surface text-slate-700 ring-1 ring-slate-200 hover:bg-slate-100"}`}
           >
             {label}
             {slug === staff.team && <span className="ms-1 text-xs opacity-75">(הצוות שלי)</span>}
