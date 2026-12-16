@@ -23,7 +23,10 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
   const one = (k: string) => (Array.isArray(sp[k]) ? sp[k][0] : sp[k]) ?? "";
 
   const supabase = await createClient();
-  const { data: teams } = await supabase.from("teams").select("slug, name").order("slug");
+  const [{ data: teams }, { data: handlers }] = await Promise.all([
+    supabase.from("teams").select("slug, name").order("slug"),
+    supabase.from("handlers").select("id, full_name").eq("active", true).order("full_name"),
+  ]);
   const teamNames = Object.fromEntries((teams ?? []).map((t) => [t.slug, t.name]));
 
   const isManager = staff.role === "manager";
@@ -38,7 +41,7 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
   let query = supabase
     .from("tickets")
     .select(
-      "id, requester_name, requester_phone, floor, room, category, category_other, description, urgency, status, team, created_at, updated_at, technicians(full_name)",
+      "id, requester_name, requester_phone, floor, room, category, category_other, description, urgency, status, team, created_at, updated_at, handler:handlers!tickets_handler_id_fkey(full_name)",
       { count: "exact" },
     );
 
@@ -47,8 +50,8 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
   else if (status in STATUSES) query = query.eq("status", status);
   if (category in CATEGORIES) query = query.eq("category", category);
   if (ORG.floors.includes(floor)) query = query.eq("floor", floor);
-  if (assignee === "me") query = query.eq("assigned_to", staff.id);
-  if (assignee === "none") query = query.is("assigned_to", null);
+  if (assignee === "none") query = query.is("handler_id", null);
+  else if (/^h\d+$/.test(assignee)) query = query.eq("handler_id", Number(assignee.slice(1)));
   if (q) {
     query = /^#?\d+$/.test(q)
       ? query.eq("id", Number(q.replace("#", "")))
@@ -127,7 +130,7 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
         <Filter label="נושא הפנייה" name="category" value={category} options={{ "": "הכל", ...CATEGORIES }} />
         <Filter label="קומה" name="floor" value={floor}
           options={{ "": "הכל", ...Object.fromEntries(ORG.floors.map((f) => [f, f])) }} />
-        <Filter label="גורם מטפל" name="assignee" value={assignee} options={{ "": "כולם", me: "אני", none: "לא משויך" }} />
+        <Filter label="גורם מטפל" name="assignee" value={assignee} options={{ "": "כולם", none: "לא משויך", ...Object.fromEntries((handlers ?? []).map((h) => [`h${h.id}`, h.full_name])) }} />
         <div className="min-w-48 flex-1">
           <label className="label" htmlFor="q">חיפוש</label>
           <input id="q" name="q" defaultValue={q} className="field" placeholder="מזהה פנייה, שם, טלפון, חדר, תיאור" />
@@ -161,7 +164,7 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
           </thead>
           <tbody className="divide-y">
             {tickets?.map((t) => {
-              const tech = t.technicians as unknown as { full_name: string } | null;
+              const tech = t.handler as unknown as { full_name: string } | null;
               const urgency = t.urgency as Urgency;
               const link = `/admin/tickets/${t.id}`;
               const note = latestNote.get(t.id);

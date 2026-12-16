@@ -29,7 +29,7 @@ export async function updateTicket(ticketId: number, formData: FormData) {
   const supabase = await createClient();
   const { data: current } = await supabase
     .from("tickets")
-    .select("status, urgency, assigned_to, team")
+    .select("status, urgency, handler_id")
     .eq("id", ticketId)
     .single();
   if (!current) return back(ticketId);
@@ -46,13 +46,13 @@ export async function updateTicket(ticketId: number, formData: FormData) {
   if (current.urgency !== next.urgency)
     events.push({ ticket_id: ticketId, author_id: staff.id, kind: "urgency",
       body: `דחיפות שונתה: ${URGENCY_SHORT[current.urgency as keyof typeof URGENCY_SHORT]} ← ${URGENCY_SHORT[next.urgency]}` });
-  if (current.assigned_to !== next.assigned_to) {
+  if (current.handler_id !== next.handler_id) {
     let name = "ללא";
-    if (next.assigned_to) {
-      const { data: tech } = await supabase
-        .from("technicians").select("full_name, team").eq("id", next.assigned_to).single();
-      if (!tech || tech.team !== current.team) return back(ticketId, "ניתן לשייך רק לטכנאי מהצוות המטפל");
-      name = tech.full_name;
+    if (next.handler_id) {
+      const { data: handler } = await supabase
+        .from("handlers").select("full_name, active").eq("id", next.handler_id).single();
+      if (!handler?.active) return back(ticketId, "גורם מטפל לא קיים");
+      name = handler.full_name;
     }
     events.push({ ticket_id: ticketId, author_id: staff.id, kind: "assign", body: `גורם מטפל: ${name}` });
   }
@@ -84,10 +84,10 @@ export async function transferTicket(ticketId: number, formData: FormData) {
   if (!current || !target || target.slug === current.team) return back(ticketId, "יש לבחור צוות אחר");
   const fromName = teams?.find((t) => t.slug === current.team)?.name ?? current.team;
 
-  // The assignee belongs to the old team, so the ticket returns to the new team's queue.
+  // The new team picks its own handler, so the ticket arrives unassigned.
   const { error } = await supabase
     .from("tickets")
-    .update({ team: target.slug, assigned_to: null })
+    .update({ team: target.slug, handler_id: null })
     .eq("id", ticketId);
   if (error) throw error;
   await supabase.from("ticket_events").insert({

@@ -1,6 +1,6 @@
 // Creates (or updates) a staff login.
 // Usage: npm run add-tech -- <email> <password> "<full name>" <team|-> [tech|manager]
-//   team    = team slug (bolt | cliff), or "-" for a manager without a team
+//   team    = team slug (bolt | cliff), or "-" for no team (sees all teams; e.g. a shared login)
 //   manager = can see requester ratings/feedback and the analytics dashboard
 import { createClient } from "@supabase/supabase-js";
 
@@ -11,10 +11,6 @@ if (!email || !password || !fullName || !teamArg || !["tech", "manager"].include
   process.exit(1);
 }
 const team = teamArg === "-" ? null : teamArg;
-if (!team && role !== "manager") {
-  console.error("A technician must belong to a team.");
-  process.exit(1);
-}
 if (password.length < 10) {
   console.error("Password must be at least 10 characters.");
   process.exit(1);

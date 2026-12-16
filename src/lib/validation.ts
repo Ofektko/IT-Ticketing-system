@@ -39,10 +39,10 @@ export function makeTicketSchema(floors: string[]) {
 export const ticketUpdateSchema = z.object({
   status: z.enum(STATUS_KEYS),
   urgency: z.enum(URGENCY_KEYS),
-  assigned_to: z
+  handler_id: z
     .string()
-    .transform((v) => (v === "" ? null : v))
-    .pipe(z.uuid().nullable()),
+    .transform((v) => (v === "" ? null : Number(v)))
+    .pipe(z.number().int().positive().nullable()),
 });
 
 export const transferSchema = z.object({
@@ -77,3 +77,7 @@ export function fieldErrors(error: z.ZodError): Record<string, string> {
   }
   return out;
 }
+
+export const handlerNameSchema = z.object({
+  full_name: z.string().trim().min(2, "שם קצר מדי").max(80, "שם ארוך מדי"),
+});

@@ -9,7 +9,7 @@ export async function GET() {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("tickets")
-    .select("id, created_at, updated_at, requester_name, requester_phone, requester_email, floor, room, category, category_other, description, team, urgency, status, cancel_reason, resolved_at, technicians(full_name), teams(name)")
+    .select("id, created_at, updated_at, requester_name, requester_phone, requester_email, floor, room, category, category_other, description, team, urgency, status, cancel_reason, resolved_at, handler:handlers!tickets_handler_id_fkey(full_name), teams(name)")
     .order("id", { ascending: false })
     .range(0, 9999);
   if (error) return new Response("Export failed", { status: 500 });
@@ -32,7 +32,7 @@ export async function GET() {
     t.requester_name, t.requester_phone, t.requester_email, t.floor, t.room,
     categoryLabel(t.category, t.category_other), t.description,
     (t.teams as unknown as { name: string } | null)?.name ?? t.team,
-    (t.technicians as unknown as { full_name: string } | null)?.full_name,
+    (t.handler as unknown as { full_name: string } | null)?.full_name,
     URGENCY_SHORT[t.urgency as Urgency], STATUSES[t.status as Status], t.cancel_reason,
     t.resolved_at && formatDate(t.resolved_at),
     ...(isManager ? [feedback.get(t.id)?.rating, feedback.get(t.id)?.comment] : []),

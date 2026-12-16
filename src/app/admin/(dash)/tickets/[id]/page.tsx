@@ -33,14 +33,14 @@ export default async function TicketPage({ params, searchParams }: PageProps<"/a
   const { error: errorMsg } = await searchParams;
 
   const supabase = await createClient();
-  const [{ data: t }, { data: events }, { data: techs }, { data: teams }] = await Promise.all([
+  const [{ data: t }, { data: events }, { data: handlers }, { data: teams }] = await Promise.all([
     supabase.from("tickets").select("*").eq("id", id).maybeSingle(),
     supabase
       .from("ticket_events")
       .select("id, kind, body, is_public, created_at, technicians(full_name)")
       .eq("ticket_id", id)
       .order("created_at"),
-    supabase.from("technicians").select("id, full_name, team").eq("active", true).order("full_name"),
+    supabase.from("handlers").select("id, full_name, active").order("full_name"),
     supabase.from("teams").select("slug, name").order("slug"),
   ]);
   if (!t) notFound();
@@ -62,7 +62,8 @@ export default async function TicketPage({ params, searchParams }: PageProps<"/a
   const urgency = t.urgency as Urgency;
   const teamName = teams?.find((x) => x.slug === t.team)?.name ?? t.team;
   const otherTeams = (teams ?? []).filter((x) => x.slug !== t.team);
-  const teamTechs = (techs ?? []).filter((x) => x.team === t.team);
+  // Active names, plus the current one even if it was since deactivated.
+  const handlerOptions = (handlers ?? []).filter((h) => h.active || h.id === t.handler_id);
   const statusOptions = status === "cancelled" ? [...SETTABLE_STATUSES, "cancelled" as Status] : SETTABLE_STATUSES;
 
   return (
@@ -138,7 +139,7 @@ export default async function TicketPage({ params, searchParams }: PageProps<"/a
         <aside className="space-y-4">
           <form
             action={updateTicket.bind(null, t.id)}
-            key={`${status}-${urgency}-${t.assigned_to}`}
+            key={`${status}-${urgency}-${t.handler_id}`}
             className="card space-y-3"
           >
             <h2 className="font-semibold">טיפול</h2>
@@ -156,10 +157,10 @@ export default async function TicketPage({ params, searchParams }: PageProps<"/a
               </select>
             </div>
             <div>
-              <label className="label" htmlFor="assigned_to">גורם מטפל (צוות {teamName})</label>
-              <select id="assigned_to" name="assigned_to" defaultValue={t.assigned_to ?? ""} className="field">
+              <label className="label" htmlFor="handler_id">גורם מטפל</label>
+              <select id="handler_id" name="handler_id" defaultValue={t.handler_id ?? ""} className="field">
                 <option value="">— לא משויך —</option>
-                {teamTechs.map((x) => <option key={x.id} value={x.id}>{x.full_name}</option>)}
+                {handlerOptions.map((x) => <option key={x.id} value={x.id}>{x.full_name}</option>)}
               </select>
             </div>
             <button className="btn w-full">שמירה</button>
