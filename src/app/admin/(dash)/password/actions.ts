@@ -3,7 +3,9 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireStaff } from "@/lib/auth";
-import { passwordSchema } from "@/lib/validation";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { emailChangeSchema, passwordSchema } from "@/lib/validation";
+import { sendMail } from "@/lib/mail";
 
 const back = (q: string) => redirect(`/admin/password?${q}`);
 
@@ -23,4 +25,45 @@ export async function changePassword(formData: FormData) {
   const { error } = await supabase.auth.updateUser({ password: parsed.data.next });
   if (error) return back(`error=${encodeURIComponent("שינוי הסיסמה נכשל – נסו סיסמה אחרת")}`);
   back("ok=1");
+}
+
+/**
+ * Managers only: change the login e-mail. The current password is re-checked, the new
+ * address is set directly (no confirmation link – Supabase's built-in mailer is not used),
+ * and both the old and the new address get a notice, so a hijacked session can't do it silently.
+ */
+export async function changeEmail(formData: FormData) {
+  const staff = await requireStaff();
+  if (staff.role !== "manager") redirect("/admin");
+  const parsed = emailChangeSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return back(`email_error=${encodeURIComponent(parsed.error.issues[0].message)}#email`);
+  const next = parsed.data.email;
+  if (next === staff.email.toLowerCase()) return back(`email_error=${encodeURIComponent("זו כבר כתובת הכניסה הנוכחית")}#email`);
+
+  const supabase = await createClient();
+  const { error: authError } = await supabase.auth.signInWithPassword({ email: staff.email, password: parsed.data.current });
+  if (authError) return back(`email_error=${encodeURIComponent("הסיסמה הנוכחית שגויה")}#email`);
+
+  const admin = createAdminClient();
+  const { data: taken } = await admin.from("technicians").select("id").ilike("email", next).maybeSingle();
+  if (taken) return back(`email_error=${encodeURIComponent("הכתובת כבר משויכת למשתמש אחר")}#email`);
+  const { error } = await admin.auth.admin.updateUserById(staff.id, { email: next, email_confirm: true });
+  if (error) {
+    const taken = /already|exists|registered/i.test(error.message);
+    return back(`email_error=${encodeURIComponent(taken ? "הכתובת כבר משויכת למשתמש אחר" : "עדכון המייל נכשל")}#email`);
+  }
+  const { error: dbError } = await admin.from("technicians").update({ email: next }).eq("id", staff.id);
+  if (dbError) {
+    // keep the two in step: roll the login back if the staff record could not be updated
+    await admin.auth.admin.updateUserById(staff.id, { email: staff.email, email_confirm: true });
+    return back(`email_error=${encodeURIComponent("עדכון המייל נכשל")}#email`);
+  }
+
+  const text = `מייל הכניסה של ${staff.full_name} למערכת הפניות שונה מ-${staff.email} ל-${next}.\nאם לא אתם ביצעתם את השינוי – פנו מיד למנהל המערכת.`;
+  const html = `<div dir="rtl" style="font-family:Arial,sans-serif;line-height:1.6">${text.replace(/[<>&]/g, "").replace("\n", "<br>")}</div>`;
+  await Promise.all([
+    sendMail(staff.email, "מייל הכניסה שלך למערכת הפניות שונה", html, text),
+    sendMail(next, "מייל הכניסה שלך למערכת הפניות שונה", html, text),
+  ]);
+  back("email_ok=1#email");
 }

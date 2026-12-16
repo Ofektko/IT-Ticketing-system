@@ -109,3 +109,8 @@ export const moveApproverSchema = z.object({
 });
 
 export const testEmailSchema = z.object({ to: z.email().max(200) });
+
+export const emailChangeSchema = z.object({
+  current: z.string().min(1, "נא להזין את הסיסמה הנוכחית"),
+  email: z.email("כתובת מייל לא תקינה").max(200).transform((v) => v.trim().toLowerCase()),
+});
