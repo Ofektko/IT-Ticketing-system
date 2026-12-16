@@ -1,3 +1,4 @@
+import { StatusSubmit } from "@/components/status-submit";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -126,7 +127,7 @@ export default async function TicketPage({ params, searchParams }: PageProps<"/a
             </ul>
 
             <form action={addComment.bind(null, t.id)} className="mt-4 space-y-2 border-t pt-4">
-              <textarea name="body" rows={3} className="field" placeholder="כתבו הערה או תשובה… (ללא מידע מסווג)" required maxLength={5000} />
+              <textarea id="comment" name="body" rows={3} className="field" placeholder="כתבו הערה או תשובה… (ללא מידע מסווג)" required maxLength={5000} />
               <div className="flex items-center justify-between">
                 <label className="flex items-center gap-2 text-sm">
                   <input type="checkbox" name="is_public" className="h-4 w-4" />
@@ -165,7 +166,7 @@ export default async function TicketPage({ params, searchParams }: PageProps<"/a
                 {handlerOptions.map((x) => <option key={x.id} value={x.id}>{x.full_name}</option>)}
               </select>
             </div>
-            <button className="btn w-full">שמירה</button>
+            <StatusSubmit current={status} />
           </form>
 
           {otherTeams.length > 0 && (
