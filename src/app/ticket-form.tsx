@@ -20,6 +20,7 @@ export function TicketForm({ floors, moveApprover }: { floors: string[]; moveApp
   const approver = [moveApprover.title, moveApprover.name].filter(Boolean).join(" – ") || "הגורם המאשר";
   const whatsapp = whatsappLink(moveApprover.phone, "שלום, אבקש את אישורך להעברת עמדות.");
   const [fileName, setFileName] = useState<string | null>(null);
+  const [fileSize, setFileSize] = useState<number | null>(null);
   const v = state.values ?? {};
   const [category, setCategory] = useState<string>(v.category ?? "");
   // Fields the user changed since the last submit: their old error is hidden.
@@ -36,6 +37,7 @@ export function TicketForm({ floors, moveApprover }: { floors: string[]; moveApp
     setMoveApproved(state.values?.move_approved === "yes");
     setEdited(new Set());
     setFileName(null);
+    setFileSize(null);
   }
 
   // Pre-fill personal details from the last request sent from this computer.
@@ -197,17 +199,34 @@ export function TicketForm({ floors, moveApprover }: { floors: string[]; moveApp
           accept="image/*,application/pdf"
           className="sr-only"
           tabIndex={-1}
-          onChange={(ev) => setFileName(ev.currentTarget.files?.[0]?.name ?? null)}
+          onChange={async (ev) => {
+            const input = ev.currentTarget;
+            const file = input.files?.[0];
+            if (!file) return setFileName(null);
+            setFileName(file.name);
+            // Phone screenshots are often 1.5–4MB; shrink them so the free storage lasts for years.
+            const small = await compressImage(file);
+            if (small !== file) {
+              const dt = new DataTransfer();
+              dt.items.add(small);
+              input.files = dt.files;
+            }
+            setFileSize(small.size);
+          }}
         />
         {fileName ? (
           <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm">
-            <span>📎 {fileName}</span>
+            <span>
+              📎 {fileName}
+              {fileSize != null && <span className="ms-2 text-xs text-slate-500">({Math.max(1, Math.round(fileSize / 1024))} KB)</span>}
+            </span>
             <button
               type="button"
               className="text-red-700 underline"
               onClick={() => {
                 if (fileRef.current) fileRef.current.value = "";
                 setFileName(null);
+                setFileSize(null);
               }}
             >
               הסרה
@@ -362,4 +381,31 @@ function whatsappLink(phone: string, text: string) {
   if (digits.startsWith("0")) digits = "972" + digits.slice(1);
   if (!/^9725\d{8}$/.test(digits)) return null;
   return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
+}
+
+/**
+ * Re-encode large photos/screenshots in the browser (max 1600px, JPEG 80%):
+ * text stays readable and a 2MB screenshot becomes ~150–300KB.
+ * PDFs, GIFs, small images and anything that fails are sent unchanged.
+ */
+async function compressImage(file: File): Promise<File> {
+  if (!/^image\/(png|jpeg|webp)$/.test(file.type) || file.size < 400 * 1024) return file;
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return file;
+    ctx.fillStyle = "#fff"; // transparent PNG areas → white, not black
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", 0.8));
+    if (!blob || blob.size >= file.size) return file;
+    return new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg", lastModified: Date.now() });
+  } catch {
+    return file;
+  }
 }

@@ -12,11 +12,14 @@ export default async function SettingsPage({ searchParams }: PageProps<"/admin/h
   const { error, ok } = await searchParams;
 
   const supabase = await createClient();
-  const [{ data: handlers }, { data: teams }, { data: settings }] = await Promise.all([
+  const [{ data: handlers }, { data: teams }, { data: settings }, { data: usageRows }] = await Promise.all([
     supabase.from("handlers").select("id, full_name, active").order("active", { ascending: false }).order("full_name"),
     supabase.from("teams").select("slug, name, contact_civil_phone, contact_red_phone, contact_voip, contact_note").order("slug"),
     supabase.from("org_settings").select("key, value"),
+    supabase.rpc("usage_stats"),
   ]);
+  const usage = (usageRows as { db_bytes: number; storage_bytes: number; files: number; tickets: number }[] | null)?.[0];
+  const retentionDays = Math.max(30, Number(process.env.ATTACHMENT_RETENTION_DAYS) || 180);
   const setting = (k: string) => settings?.find((s) => s.key === k)?.value ?? "";
 
   return (
@@ -24,6 +27,22 @@ export default async function SettingsPage({ searchParams }: PageProps<"/admin/h
       <h1 className="text-2xl font-bold">הגדרות</h1>
       {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700 ring-1 ring-red-200">{String(error)}</p>}
       {ok && <p role="status" className="rounded-xl bg-green-50 p-3 text-sm text-green-800 ring-1 ring-green-200">✓ {String(ok)}</p>}
+
+      {usage && (
+        <section className="space-y-3">
+          <div>
+            <h2 className="text-lg font-bold">ניצול המכסה החינמית</h2>
+            <p className="text-sm text-slate-600">
+              {usage.tickets.toLocaleString("he-IL")} פניות במערכת. קבצים מצורפים נמחקים אוטומטית {retentionDays} ימים
+              אחרי סגירת הפנייה – הפניות עצמן והסטטיסטיקה נשמרות לתמיד.
+            </p>
+          </div>
+          <div className="grid gap-4 md:grid-cols-2">
+            <Meter label="מסד נתונים" used={usage.db_bytes} limit={500 * 1024 ** 2} />
+            <Meter label={`קבצים מצורפים (${usage.files})`} used={usage.storage_bytes} limit={1024 ** 3} />
+          </div>
+        </section>
+      )}
 
       <section className="space-y-3">
         <div>
@@ -129,6 +148,24 @@ export default async function SettingsPage({ searchParams }: PageProps<"/admin/h
           {!handlers?.length && <li className="px-4 py-6 text-center text-slate-500">אין עדיין שמות ברשימה</li>}
         </ul>
       </section>
+    </div>
+  );
+}
+
+function Meter({ label, used, limit }: { label: string; used: number; limit: number }) {
+  const pct = Math.min(100, (used / limit) * 100);
+  const mb = (b: number) => (b / 1024 ** 2).toLocaleString("he-IL", { maximumFractionDigits: 1 });
+  const color = pct > 80 ? "bg-red-500" : pct > 60 ? "bg-amber-500" : "bg-green-500";
+  return (
+    <div className="card space-y-2">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="font-semibold">{label}</span>
+        <span className="text-sm text-slate-600" dir="ltr">{mb(used)} / {mb(limit)} MB</span>
+      </div>
+      <div className="h-2.5 overflow-hidden rounded-full bg-slate-100">
+        <div className={`h-full rounded-full ${color}`} style={{ width: `${Math.max(pct, 1)}%` }} />
+      </div>
+      <p className="text-xs text-slate-500">{pct.toFixed(1)}% מהמכסה החינמית</p>
     </div>
   );
 }
