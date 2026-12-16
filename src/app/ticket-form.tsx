@@ -18,6 +18,7 @@ export function TicketForm({ floors, moveApprover }: { floors: string[]; moveApp
   // Workstation moves: the requester must confirm prior approval in a dialog first.
   const [moveApproved, setMoveApproved] = useState(false);
   const approver = [moveApprover.title, moveApprover.name].filter(Boolean).join(" – ") || "הגורם המאשר";
+  const whatsapp = whatsappLink(moveApprover.phone, "שלום, אבקש את אישורך להעברת עמדות.");
   const [fileName, setFileName] = useState<string | null>(null);
   const v = state.values ?? {};
   const [category, setCategory] = useState<string>(v.category ?? "");
@@ -149,8 +150,8 @@ export function TicketForm({ floors, moveApprover }: { floors: string[]; moveApp
         <input type="hidden" name="move_approved" value={moveApproved ? "yes" : ""} />
         {category === "workstation_move" && moveApproved && (
           <p className="mt-2 rounded-xl bg-green-50 px-3 py-2 text-sm text-green-900 ring-1 ring-green-200">
-            ✅ אישרת שקיבלת אישור מקדים. <b>נא לצרף בהמשך הטופס את האישור מטעם {moveApprover.title || "הגורם המאשר"}</b> –
-            למשל צילום מסך של הודעת WhatsApp.
+            ✅ אישרת שקיבלת אישור מקדים. <b>יש לצרף בהמשך הטופס צילום מסך של הודעת ה-WhatsApp
+            שבה התקבל אישור {moveApprover.title || "הגורם המאשר"}.</b>
           </p>
         )}
         {category === "other" && (
@@ -276,13 +277,27 @@ export function TicketForm({ floors, moveApprover }: { floors: string[]; moveApp
             {moveApprover.phone && (
               <>
                 <br />
-                טלפון:{" "}
-                <a href={`tel:${moveApprover.phone.replace(/[^\d+*#]/g, "")}`} className="font-bold underline" dir="ltr">
-                  {moveApprover.phone}
-                </a>
+                טלפון: <b dir="ltr">{moveApprover.phone}</b>
               </>
             )}
           </p>
+          {moveApprover.phone && (
+            <div className="grid grid-cols-2 gap-2">
+              <a href={`tel:${moveApprover.phone.replace(/[^\d+*#]/g, "")}`} className="btn-secondary gap-2 py-2.5">
+                📞 חיוג
+              </a>
+              {whatsapp && (
+                <a
+                  href={whatsapp}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn-secondary gap-2 border-green-300 py-2.5 text-green-800 hover:bg-green-50"
+                >
+                  💬 WhatsApp
+                </a>
+              )}
+            </div>
+          )}
           <p className="text-sm font-semibold text-slate-700">קיבלת אישור?</p>
           <div className="flex flex-col gap-2">
             <button
@@ -339,4 +354,12 @@ function Field({
       {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
     </div>
   );
+}
+
+/** wa.me link for an Israeli mobile number (05x… or +972…); null for anything else. */
+function whatsappLink(phone: string, text: string) {
+  let digits = phone.replace(/\D/g, "");
+  if (digits.startsWith("0")) digits = "972" + digits.slice(1);
+  if (!/^9725\d{8}$/.test(digits)) return null;
+  return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
 }
