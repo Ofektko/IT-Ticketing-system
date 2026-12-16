@@ -34,6 +34,41 @@ type Reopen = {
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
+const VIEWS = ["opened", "resolved", "cancelled", "handling", "total", "handler", "unassigned"] as const;
+type View = (typeof VIEWS)[number];
+type DrillRow = {
+  id: number; category: string; category_other: string | null; requester_name: string; status: Status;
+  team: string; created_at: string; taken_at: string | null; closed_at: string | null; cancel_reason: string | null;
+  handler: string | null; handling_h: number | null; total_h: number | null; rating: number | null; reopens: number;
+};
+
+function drillTitle(view: View, a: Analytics, x: { handler?: string; category?: string }) {
+  switch (view) {
+    case "opened":
+      return x.category
+        ? { title: `פניות שנפתחו – ${x.category}`, how: "פניות מהסוג הזה שנפתחו בטווח התאריכים." }
+        : { title: "פניות שנפתחו", how: "כל הפניות שנפתחו בטווח התאריכים (לפי הצוות הנוכחי של הפנייה)." };
+    case "resolved":
+      return { title: "פניות שטופלו", how: "פניות שסומנו \"טופלה\" בטווח (לפי הצוות שסגר)." };
+    case "cancelled":
+      return { title: "פניות שבוטלו", how: "פניות שבוטלו בטווח, עם סיבת הביטול." };
+    case "handling":
+      return {
+        title: "זמן טיפול – הפניות בחישוב",
+        how: `ממוצע ${formatHours(a.handling.avg)} · חציון ${formatHours(a.handling.median)} · מחושב על ${a.handling.n} פניות שטופלו, מהרגע שנלקחו לטיפול ועד הסגירה. ממוין מהארוכה לקצרה.`,
+      };
+    case "total":
+      return {
+        title: "זמן כולל – הפניות בחישוב",
+        how: `ממוצע ${formatHours(a.total.avg)} · חציון ${formatHours(a.total.median)} · מחושב על ${a.total.n} פניות שטופלו, מהפתיחה ועד הסגירה. ממוין מהארוכה לקצרה.`,
+      };
+    case "handler":
+      return { title: `פניות שסגר/ה ${x.handler ?? "הגורם המטפל"}`, how: "פניות שנסגרו בטווח כשהוא/היא הגורם המטפל (טופלו + בוטלו)." };
+    case "unassigned":
+      return { title: "פניות שנסגרו ללא גורם מטפל", how: "כדאי לשייך גורם מטפל לפני סגירה – אחרת הפנייה לא נספרת לאף אחד." };
+  }
+}
+
 function presets() {
   const today = todayIL();
   const [y, m] = today.split("-");
@@ -57,15 +92,32 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/admin/
   let to = DATE.test(one("to")) ? one("to") : todayIL();
   if (from > to) [from, to] = [to, from];
   const team = one("team");
+  const view = VIEWS.includes(one("view") as View) ? (one("view") as View) : null;
+  const handlerId = /^\d+$/.test(one("h")) ? Number(one("h")) : null;
+  const cat = one("cat");
 
   const supabase = await createClient();
-  const [{ data: teams }, { data: raw, error }] = await Promise.all([
+  const [{ data: teams }, { data: raw, error }, { data: drillRaw }] = await Promise.all([
     supabase.from("teams").select("slug, name").order("slug"),
     supabase.rpc("analytics", { p_from: from, p_to: to, p_team: team || null }),
+    view
+      ? supabase.rpc("analytics_tickets", {
+          p_from: from, p_to: to, p_team: team || null, p_view: view,
+          p_handler: handlerId ?? undefined, p_category: cat || undefined,
+        })
+      : Promise.resolve({ data: null }),
   ]);
+  const drillData = drillRaw as { count: number; list: DrillRow[] } | null;
   const teamName = (teams ?? []).find((t) => t.slug === team)?.name;
   const a = raw as Analytics | null;
   const qs = (over: Record<string, string>) => `/admin/analytics?${new URLSearchParams({ from, to, team, ...over })}`;
+  /** Link that opens the list of tickets behind a number. Clicking the open one again closes it. */
+  const drill = (v: View, extra: Record<string, string> = {}) => {
+    const same = view === v && (extra.h ?? "") === (handlerId?.toString() ?? "") && (extra.cat ?? "") === cat;
+    return same ? qs({}) : `${qs({ view: v, ...extra })}#drill`;
+  };
+  const isOn = (v: View, extra: Record<string, string> = {}) =>
+    view === v && (extra.h ?? "") === (handlerId?.toString() ?? "") && (extra.cat ?? "") === cat;
 
   const best = (a?.handlers ?? [])
     .filter((h) => h.resolved >= (a?.min_sample ?? 5) && h.avg_handling != null)
@@ -125,18 +177,22 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/admin/
       ) : (
         <>
           <section className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
-            <Tile label="פניות שנפתחו" value={a.opened.toLocaleString("he-IL")} />
-            <Tile label="טופלו" value={a.resolved.toLocaleString("he-IL")} />
-            <Tile label="בוטלו" value={a.cancelled.toLocaleString("he-IL")} />
+            <Tile label="פניות שנפתחו" value={a.opened.toLocaleString("he-IL")} href={drill("opened")} active={isOn("opened")} />
+            <Tile label="טופלו" value={a.resolved.toLocaleString("he-IL")} href={drill("resolved")} active={isOn("resolved")} />
+            <Tile label="בוטלו" value={a.cancelled.toLocaleString("he-IL")} href={drill("cancelled")} active={isOn("cancelled")} />
             <Tile
               label="זמן טיפול ממוצע"
               value={formatHours(a.handling.avg)}
               sub={`חציון ${formatHours(a.handling.median)} · מלקיחה לטיפול עד סגירה`}
+              href={drill("handling")}
+              active={isOn("handling")}
             />
             <Tile
               label="זמן כולל ממוצע"
               value={formatHours(a.total.avg)}
               sub={`חציון ${formatHours(a.total.median)} · מפתיחה עד סגירה`}
+              href={drill("total")}
+              active={isOn("total")}
             />
             <Tile
               label="דירוג ממוצע"
@@ -152,6 +208,20 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/admin/
               warn={a.reopens.count > 0}
             />
           </section>
+          <p className="-mt-3 text-xs text-slate-500">👆 לחיצה על כל מספר מציגה את הפניות שמהן הוא חושב. לחיצה נוספת סוגרת.</p>
+
+          {view && drillData && (
+            <Drill
+              view={view}
+              data={drillData}
+              title={drillTitle(view, a, {
+                handler: a.handlers.find((h) => h.id === handlerId)?.full_name,
+                category: cat ? categoryLabel(cat, null) : undefined,
+              })}
+              closeHref={qs({})}
+              teamNames={Object.fromEntries((teams ?? []).map((t) => [t.slug, t.name]))}
+            />
+          )}
 
           <div className="grid gap-6 lg:grid-cols-2">
             <section className="card space-y-4">
@@ -163,6 +233,8 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/admin/
                 <ol className="space-y-2.5">
                   {a.categories.map((c) => (
                     <BarRow
+                      href={drill("opened", { cat: c.category })}
+                      active={isOn("opened", { cat: c.category })}
                       key={c.category}
                       label={categoryLabel(c.category, null)}
                       value={c.count}
@@ -186,13 +258,19 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/admin/
               {best.length ? (
                 <ol className="space-y-2">
                   {best.map((h, i) => (
-                    <li key={h.id} className="flex items-center gap-3 rounded-xl bg-slate-50 px-3 py-2.5 ring-1 ring-slate-100">
+                    <li key={h.id}>
+                    <Link
+                      href={drill("handler", { h: String(h.id) })}
+                     
+                      className={`flex items-center gap-3 rounded-xl px-3 py-2.5 ring-1 transition hover:bg-blue-50 hover:ring-blue-200 ${isOn("handler", { h: String(h.id) }) ? "bg-blue-50 ring-blue-300" : "bg-slate-50 ring-slate-100"}`}
+                    >
                       <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blue-600 text-sm font-bold text-white">
                         {i + 1}
                       </span>
                       <span className="flex-1 font-semibold">{h.full_name}</span>
                       <span className="text-sm text-slate-600">{h.resolved} פניות</span>
                       <span className="min-w-20 text-left font-bold">{formatHours(h.avg_handling)}</span>
+                    </Link>
                     </li>
                   ))}
                 </ol>
@@ -209,7 +287,10 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/admin/
               <h2 className="text-lg font-bold">גורמים מטפלים</h2>
               <p className="text-xs text-slate-500">
                 פניות שנסגרו בטווח, לפי הגורם המטפל בעת הסגירה · ממוין לפי מספר הפניות שטופלו
-                {a.unassigned_closed > 0 && ` · ${a.unassigned_closed} פניות נסגרו ללא גורם מטפל`}
+                {a.unassigned_closed > 0 && (
+                  <> · <Link href={drill("unassigned")} className="text-blue-700 underline">{a.unassigned_closed} פניות נסגרו ללא גורם מטפל</Link></>
+                )}
+                {" · לחיצה על שם מציגה את הפניות שסגר"}
               </p>
             </div>
             {a.handlers.length ? (
@@ -231,7 +312,13 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/admin/
                     <tr key={h.id} className="hover:bg-blue-50/40">
                       <td className="px-4 py-2.5 text-slate-500">{i + 1}</td>
                       <td className="px-4 py-2.5 font-semibold whitespace-nowrap">
-                        {h.full_name}
+                        <Link
+                          href={drill("handler", { h: String(h.id) })}
+                         
+                          className={`text-blue-700 hover:underline ${isOn("handler", { h: String(h.id) }) ? "underline" : ""}`}
+                        >
+                          {h.full_name}
+                        </Link>
                         {!h.active && <span className="ms-2 text-xs font-normal text-slate-400">(מוסתר)</span>}
                       </td>
                       <td className="px-4 py-2.5">
@@ -280,7 +367,9 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/admin/
   );
 }
 
-function Tile({ label, value, sub, href, warn }: { label: string; value: string; sub?: string; href?: string; warn?: boolean }) {
+function Tile({ label, value, sub, href, warn, active }: {
+  label: string; value: string; sub?: string; href?: string; warn?: boolean; active?: boolean;
+}) {
   const body = (
     <>
       <p className="text-xs font-medium text-slate-500">{label}</p>
@@ -288,8 +377,84 @@ function Tile({ label, value, sub, href, warn }: { label: string; value: string;
       {sub && <p className="mt-1 text-xs leading-snug text-slate-500">{sub}</p>}
     </>
   );
-  const cls = `card p-4 ${warn ? "ring-1 ring-orange-200" : ""}`;
-  return href ? <a href={href} className={`${cls} block transition hover:ring-2 hover:ring-orange-300`}>{body}</a> : <div className={cls}>{body}</div>;
+  const cls = `card p-4 ${active ? "ring-2 ring-blue-500 bg-blue-50/50" : warn ? "ring-1 ring-orange-200" : ""}`;
+  if (!href) return <div className={cls}>{body}</div>;
+  return (
+    <Link href={href} className={`${cls} group relative block transition hover:-translate-y-0.5 hover:shadow-md hover:ring-2 ${warn ? "hover:ring-orange-300" : "hover:ring-blue-300"}`}>
+      {body}
+      <span className={`absolute top-3 left-3 text-xs ${active ? "text-blue-600" : "text-slate-300 group-hover:text-blue-500"}`}>{active ? "✕" : "↙"}</span>
+    </Link>
+  );
+}
+
+function Drill({ view, data, title, closeHref, teamNames }: {
+  view: View; data: { count: number; list: DrillRow[] }; title: { title: string; how: string };
+  closeHref: string; teamNames: Record<string, string>;
+}) {
+  const closedView = view !== "opened";
+  return (
+    <section id="drill" className="card scroll-mt-24 space-y-4 ring-2 ring-blue-200">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-bold">{title.title} <span className="text-slate-400">({data.count})</span></h2>
+          <p className="text-xs text-slate-500">{title.how}</p>
+        </div>
+        <Link href={closeHref} className="shrink-0 rounded-full bg-slate-100 px-3 py-1 text-sm font-semibold text-slate-700 hover:bg-slate-200">
+          ✕ סגירה
+        </Link>
+      </div>
+      {data.list.length ? (
+        <div className="-mx-5 overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="border-y border-slate-200 bg-slate-50/80 text-right text-xs whitespace-nowrap text-slate-500">
+              <tr>
+                <th className="px-4 py-2 font-medium">פנייה</th>
+                <th className="px-4 py-2 font-medium">סוג</th>
+                <th className="px-4 py-2 font-medium">פונה</th>
+                <th className="px-4 py-2 font-medium">צוות</th>
+                <th className="px-4 py-2 font-medium">גורם מטפל</th>
+                <th className="px-4 py-2 font-medium">סטטוס</th>
+                <th className="px-4 py-2 font-medium">נפתחה</th>
+                {closedView && <th className="px-4 py-2 font-medium">נסגרה</th>}
+                {closedView && <th className={`px-4 py-2 font-medium ${view === "handling" ? "text-blue-700" : ""}`}>זמן טיפול</th>}
+                {closedView && <th className={`px-4 py-2 font-medium ${view === "total" ? "text-blue-700" : ""}`}>זמן כולל</th>}
+                {closedView && <th className="px-4 py-2 font-medium">דירוג</th>}
+                {(view === "cancelled" || view === "handler" || view === "unassigned") && <th className="px-4 py-2 font-medium">סיבת ביטול</th>}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {data.list.map((r) => (
+                <tr key={r.id} className="hover:bg-blue-50/40">
+                  <td className="px-4 py-2 whitespace-nowrap">
+                    <Link href={`/admin/tickets/${r.id}`} className="font-bold text-blue-700 hover:underline">#{r.id}</Link>
+                    {r.reopens > 0 && <span className="ms-1.5 badge bg-orange-100 text-orange-800" title="נפתחה מחדש">↺{r.reopens}</span>}
+                  </td>
+                  <td className="px-4 py-2 whitespace-nowrap">{categoryLabel(r.category, r.category_other)}</td>
+                  <td className="px-4 py-2 whitespace-nowrap">{r.requester_name}</td>
+                  <td className="px-4 py-2 whitespace-nowrap text-slate-600">{teamNames[r.team] ?? r.team}</td>
+                  <td className="px-4 py-2 whitespace-nowrap">{r.handler ?? <span className="text-slate-400">—</span>}</td>
+                  <td className="px-4 py-2"><span className={`badge ${STATUS_STYLE[r.status]}`}>{STATUSES[r.status]}</span></td>
+                  <td className="px-4 py-2 whitespace-nowrap text-slate-600">{formatDate(r.created_at)}</td>
+                  {closedView && <td className="px-4 py-2 whitespace-nowrap text-slate-600">{formatDate(r.closed_at)}</td>}
+                  {closedView && <td className={`px-4 py-2 whitespace-nowrap ${view === "handling" ? "font-bold" : ""}`}>{r.status === "resolved" ? formatHours(r.handling_h) : "—"}</td>}
+                  {closedView && <td className={`px-4 py-2 whitespace-nowrap ${view === "total" ? "font-bold" : ""}`}>{r.status === "resolved" ? formatHours(r.total_h) : "—"}</td>}
+                  {closedView && <td className="px-4 py-2 whitespace-nowrap">{r.rating ? `${r.rating} ★` : <span className="text-slate-400">—</span>}</td>}
+                  {(view === "cancelled" || view === "handler" || view === "unassigned") && (
+                    <td className="min-w-48 px-4 py-2 text-slate-600">{r.cancel_reason ?? ""}</td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <Empty />
+      )}
+      {data.count > data.list.length && (
+        <p className="text-xs text-slate-500">מוצגות {data.list.length} הראשונות מתוך {data.count}. לרשימה מלאה – צמצמו את הטווח או השתמשו בייצוא ל-Excel.</p>
+      )}
+    </section>
+  );
 }
 
 function FeedbackList({ all, filter, qs, teamNames }: {
@@ -418,11 +583,16 @@ function Fact({ k, children }: { k: string; children: React.ReactNode }) {
   );
 }
 
-function BarRow({ label, value, max, text }: { label: string; value: number; max: number; text: string }) {
+function BarRow({ label, value, max, text, href, active }: {
+  label: string; value: number; max: number; text: string; href: string; active: boolean;
+}) {
   return (
-    <li
-      className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 text-sm sm:grid-cols-[minmax(7rem,11rem)_1fr_auto]"
-      title={`${label}: ${text}`}
+    <li>
+    <Link
+      href={href}
+     
+      className={`-mx-2 grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 rounded-lg px-2 py-1 text-sm transition hover:bg-blue-50 sm:grid-cols-[minmax(7rem,11rem)_1fr_auto] ${active ? "bg-blue-50 ring-1 ring-blue-300" : ""}`}
+      title={`${label}: ${text} – לחצו להצגת הפניות`}
     >
       {/* phone: label on its own line above the bar; wider screens: one row */}
       <span className="col-span-2 truncate text-slate-700 sm:col-span-1">{label}</span>
@@ -430,6 +600,7 @@ function BarRow({ label, value, max, text }: { label: string; value: number; max
         <div className="h-full rounded-e-full bg-blue-500" style={{ width: `${(value / max) * 100}%` }} />
       </div>
       <span className="w-20 text-left font-semibold text-slate-700">{text}</span>
+    </Link>
     </li>
   );
 }
