@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { STATUSES, STATUS_STYLE, categoryLabel, formatDate, type Status } from "@/lib/constants";
+import { STATUSES, STATUS_BAR, STATUS_STYLE, STATUS_TEXT, categoryLabel, formatDate, type Status } from "@/lib/constants";
 import { reopenTicket, submitFeedback } from "./actions";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -18,7 +18,7 @@ export default async function TrackPage({ params, searchParams }: PageProps<"/t/
   // Only safe, non-internal fields are selected for the public page.
   const { data: t } = await db
     .from("tickets")
-    .select("id, category, category_other, floor, room, status, cancel_reason, created_at, updated_at")
+    .select("id, category, category_other, floor, room, status, cancel_reason, created_at, updated_at, team")
     .eq("tracking_token", token)
     .maybeSingle();
   if (!t) notFound();
@@ -29,6 +29,14 @@ export default async function TrackPage({ params, searchParams }: PageProps<"/t/
     .eq("ticket_id", t.id)
     .eq("is_public", true)
     .order("created_at");
+
+  // Contact details of the team currently handling the ticket (set by managers).
+  const { data: team } = await db
+    .from("teams")
+    .select("name, contact_phone, contact_email, contact_note")
+    .eq("slug", t.team)
+    .maybeSingle();
+  const hasContact = !!(team?.contact_phone || team?.contact_email);
 
   const { data: myFeedback } = await db
     .from("ticket_feedback")
@@ -43,7 +51,10 @@ export default async function TrackPage({ params, searchParams }: PageProps<"/t/
   const done = sp.done;
 
   return (
-    <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-10">
+    <div className="relative flex-1 overflow-hidden">
+    <div aria-hidden className="absolute inset-x-0 top-0 -z-10 h-56 bg-gradient-to-b from-blue-600 to-indigo-600" />
+    <main className="mx-auto w-full max-w-2xl px-4 pt-8 pb-12 sm:pt-12">
+      <p className="mb-5 text-center text-lg font-bold text-white">מעקב אחר הפנייה</p>
       {sp.new && (
         <Banner tone="green" title="הפנייה נשלחה בהצלחה ✓">
           מספר הפנייה שלך: <b>#{t.id}</b>. שמרו את הקישור לעמוד הזה (סימנייה / העתקה) כדי לעקוב אחר הטיפול.
@@ -52,25 +63,26 @@ export default async function TrackPage({ params, searchParams }: PageProps<"/t/
       {done === "feedback" && <Banner tone="green" title="תודה על המשוב! 🙏">הדירוג שלך נשמר ויעזור לנו להשתפר.</Banner>}
       {done === "reopen" && <Banner tone="green" title="הפנייה נפתחה מחדש">צוות ה-IT קיבל עדכון ויחזור לטפל בה.</Banner>}
 
-      <div className="card space-y-5">
+      <div className="card space-y-5 overflow-hidden pt-0 sm:p-8 sm:pt-0">
+        <div className={`-mx-5 h-1.5 sm:-mx-8 ${STATUS_BAR[status]}`} />
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-sm text-slate-500">פנייה #{t.id}</p>
             <h1 className="text-xl font-bold">{categoryLabel(t.category, t.category_other)}</h1>
           </div>
-          <span className={`badge ${STATUS_STYLE[status]}`}>{STATUSES[status]}</span>
+          <span className={`badge px-3 py-1 text-sm ${STATUS_STYLE[status]}`}>{STATUSES[status]}</span>
         </div>
 
         {status === "cancelled" ? (
-          <div className="rounded-lg bg-slate-100 p-3 text-sm">
+          <div className="rounded-xl bg-red-50 p-3 text-sm text-red-900 ring-1 ring-red-200">
             <b>הפנייה בוטלה.</b> סיבת הביטול: <span className="whitespace-pre-wrap">{t.cancel_reason}</span>
           </div>
         ) : (
           <ol className="flex items-center gap-2 text-xs">
             {STEPS.map((s, i) => (
               <li key={s} className="flex flex-1 items-center gap-2">
-                <span className={`h-2 flex-1 rounded-full ${i <= stepIndex ? "bg-blue-600" : "bg-slate-200"}`} />
-                <span className={i <= stepIndex ? "font-semibold text-blue-700" : "text-slate-400"}>{STATUSES[s]}</span>
+                <span className={`h-2 flex-1 rounded-full ${i <= stepIndex ? STATUS_BAR[status] : "bg-slate-200"}`} />
+                <span className={i <= stepIndex ? `font-semibold ${STATUS_TEXT[status]}` : "text-slate-400"}>{STATUSES[s]}</span>
               </li>
             ))}
           </ol>
@@ -93,9 +105,9 @@ export default async function TrackPage({ params, searchParams }: PageProps<"/t/
           {events?.length ? (
             <ul className="space-y-2">
               {events.map((e) => (
-                <li key={e.id} className={`rounded-lg p-3 text-sm ${e.kind === "reopen" ? "bg-amber-50" : "bg-slate-50"}`}>
+                <li key={e.id} className={`rounded-xl p-3 text-sm ${EVENT_STYLE[e.kind] ?? "bg-slate-50"}`}>
                   <p className="mb-1 text-xs font-medium text-slate-500">
-                    {e.kind === "reopen" ? "פתחת את הפנייה מחדש" : e.kind === "cancel" ? "ביטול הפנייה" : "צוות ה-IT"}
+                    {EVENT_LABEL[e.kind] ?? "צוות ה-IT"}
                   </p>
                   <p className="whitespace-pre-wrap">{e.body}</p>
                   <p className="mt-1 text-xs text-slate-500">{formatDate(e.created_at)}</p>
@@ -107,6 +119,35 @@ export default async function TrackPage({ params, searchParams }: PageProps<"/t/
           )}
         </section>
       </div>
+
+      {hasContact && status !== "resolved" && status !== "cancelled" && (
+        <section className="card mt-6 space-y-3">
+          <h2 className="text-lg font-bold">צריכים ליצור קשר? 📞</h2>
+          <p className="text-sm leading-relaxed text-slate-600">
+            הפנייה שלך כבר אצלנו ובטיפול – אין צורך להתקשר מיד לאחר הפתיחה.
+            אם הטיפול מתעכב, המצב הפך דחוף, או שיש פרט חשוב שלא הספקת לציין – נשמח לשמוע ממך.
+            כדאי לציין את מספר הפנייה <b>#{t.id}</b>.
+          </p>
+          <div className="flex flex-col gap-2 rounded-xl bg-blue-50 p-4 ring-1 ring-blue-100 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
+            <span className="font-semibold text-blue-900">צוות {team!.name}</span>
+            {team!.contact_phone && (
+              <a href={`tel:${team!.contact_phone.replace(/[^\d+*#]/g, "")}`} className="btn-secondary justify-start gap-2" dir="ltr">
+                📞 {team!.contact_phone}
+              </a>
+            )}
+            {team!.contact_email && (
+              <a
+                href={`mailto:${team!.contact_email}?subject=${encodeURIComponent(`פנייה מס' ${t.id}`)}`}
+                className="btn-secondary justify-start gap-2"
+                dir="ltr"
+              >
+                ✉️ {team!.contact_email}
+              </a>
+            )}
+            {team!.contact_note && <span className="text-xs text-slate-600">{team!.contact_note}</span>}
+          </div>
+        </section>
+      )}
 
       {status === "resolved" && !rating && (
         <form id="feedback" action={submitFeedback.bind(null, token)} className="card mt-6 space-y-4">
@@ -153,12 +194,24 @@ export default async function TrackPage({ params, searchParams }: PageProps<"/t/
         <Link href="/" className="text-blue-700 underline">פתיחת פנייה חדשה</Link>
       </p>
     </main>
+    </div>
   );
 }
 
+const EVENT_LABEL: Record<string, string> = {
+  reopen: "פתחת את הפנייה מחדש",
+  cancel: "ביטול הפנייה",
+  transfer: "הפנייה הועברה לצוות אחר",
+};
+const EVENT_STYLE: Record<string, string> = {
+  reopen: "bg-amber-50",
+  cancel: "bg-red-50",
+  transfer: "bg-violet-50 ring-1 ring-violet-100",
+};
+
 function Banner({ tone, title, children }: { tone: "green"; title: string; children: React.ReactNode }) {
   return (
-    <div className={`mb-6 rounded-xl border p-5 ${tone === "green" ? "border-green-200 bg-green-50 text-green-900" : ""}`}>
+    <div className={`mb-6 rounded-2xl border p-5 shadow-sm ${tone === "green" ? "border-green-200 bg-green-50 text-green-900" : ""}`}>
       <p className="text-lg font-semibold">{title}</p>
       <p className="mt-1 text-sm">{children}</p>
     </div>

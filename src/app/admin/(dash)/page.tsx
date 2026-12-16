@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireStaff } from "@/lib/auth";
 import { ORG } from "@/lib/org";
 import {
-  CATEGORIES, categoryLabel, STATUSES, STATUS_STYLE, URGENCY_SHORT, URGENCY_STYLE, OPEN_STATUSES, formatDate,
+  CATEGORIES, categoryLabel, STATUSES, STATUS_BAR, STATUS_STYLE, URGENCY_SHORT, URGENCY_STYLE, OPEN_STATUSES, formatDate,
   type Status, type Urgency,
 } from "@/lib/constants";
 
@@ -102,7 +102,7 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
           <Link
             key={slug}
             href={href({ team: slug })}
-            className={`rounded-lg px-4 py-2 text-sm font-semibold ${team === slug ? "bg-blue-600 text-white" : "bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-100"}`}
+            className={`rounded-full px-5 py-2 text-sm font-semibold transition ${team === slug ? "bg-gradient-to-l from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-600/20" : "bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-100"}`}
           >
             {label}
             {slug === staff.team && <span className="ms-1 text-xs opacity-75">(הצוות שלי)</span>}
@@ -145,7 +145,7 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
 
       <div className="card overflow-x-auto p-0">
         <table className="w-full text-sm">
-          <thead className="border-b bg-slate-50 text-right text-xs whitespace-nowrap text-slate-500">
+          <thead className="border-b border-slate-200 bg-slate-50/80 text-right text-xs whitespace-nowrap text-slate-500">
             <tr>
               <Th>תאריך עדכון אחרון</Th>
               <Th>סטטוס</Th>
@@ -162,15 +162,15 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
               <Th>גורם מטפל</Th>
             </tr>
           </thead>
-          <tbody className="divide-y">
+          <tbody className="divide-y divide-slate-100">
             {tickets?.map((t) => {
               const tech = t.handler as unknown as { full_name: string } | null;
               const urgency = t.urgency as Urgency;
               const link = `/admin/tickets/${t.id}`;
               const note = latestNote.get(t.id);
               return (
-                <tr key={t.id} className="align-top hover:bg-slate-50">
-                  <Td nowrap muted>{formatDate(t.updated_at)}</Td>
+                <tr key={t.id} className="align-top transition hover:bg-blue-50/40">
+                  <Td nowrap muted><span className={`me-2 inline-block h-2 w-2 rounded-full ${STATUS_BAR[t.status as Status]}`} />{formatDate(t.updated_at)}</Td>
                   <Td nowrap>
                     <span className={`badge ${STATUS_STYLE[t.status as Status]}`}>{STATUSES[t.status as Status]}</span>
                     {(urgency === "high" || urgency === "critical") && (
@@ -229,9 +229,10 @@ const Dash = () => <span className="text-slate-400">—</span>;
 
 function Stat({ label, value, highlight, danger }: { label: string; value: number | string; highlight?: boolean; danger?: boolean }) {
   return (
-    <div className={`card p-4 ${danger ? "border-red-300 bg-red-50" : highlight ? "border-blue-300 bg-blue-50" : ""}`}>
-      <p className="text-xs text-slate-500">{label}</p>
-      <p className={`mt-1 text-2xl font-bold ${danger ? "text-red-700" : ""}`}>{value}</p>
+    <div className={`card relative overflow-hidden p-4 ${danger ? "border-red-200 bg-red-50" : highlight ? "border-blue-200 bg-blue-50" : ""}`}>
+      <span className={`absolute inset-y-0 right-0 w-1 ${danger ? "bg-red-500" : highlight ? "bg-blue-500" : "bg-slate-200"}`} />
+      <p className="text-xs font-medium text-slate-500">{label}</p>
+      <p className={`mt-1 text-3xl font-bold ${danger ? "text-red-700" : highlight ? "text-blue-700" : "text-slate-800"}`}>{value}</p>
     </div>
   );
 }

@@ -70,7 +70,24 @@ export const STATUS_STYLE: Record<Status, string> = {
   in_progress: "bg-amber-100 text-amber-800",
   waiting: "bg-purple-100 text-purple-800",
   resolved: "bg-green-100 text-green-800",
-  cancelled: "bg-gray-200 text-gray-700",
+  cancelled: "bg-red-100 text-red-800",
+};
+
+/** Solid status colour (progress bars, accents) – one palette for staff and requesters. */
+export const STATUS_BAR: Record<Status, string> = {
+  new: "bg-blue-500",
+  in_progress: "bg-amber-500",
+  waiting: "bg-purple-500",
+  resolved: "bg-green-500",
+  cancelled: "bg-red-500",
+};
+
+export const STATUS_TEXT: Record<Status, string> = {
+  new: "text-blue-700",
+  in_progress: "text-amber-700",
+  waiting: "text-purple-700",
+  resolved: "text-green-700",
+  cancelled: "text-red-700",
 };
 
 export const URGENCY_STYLE: Record<Urgency, string> = {

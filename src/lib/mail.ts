@@ -122,6 +122,20 @@ export function cancelledEmail(t: TicketInfo, reason: string) {
   return { subject, html, text };
 }
 
+/** Sent when a ticket moves to another team – includes the technician's transfer note. */
+export function transferredEmail(t: TicketInfo, teamName: string, note: string) {
+  const link = `${site()}/t/${t.tracking_token}`;
+  const subject = `עדכון בפנייתך: הועברה לצוות ${teamName} (פנייה מס' ${t.id})`;
+  const html = layout(`
+<h2 style="margin:0 0 12px">היי ${esc(firstName(t.requester_name))},</h2>
+<p>פנייתך (מס' <b>${t.id}</b>, ${esc(categoryLabel(t.category, t.category_other))}) הועברה לטיפול <b>צוות ${esc(teamName)}</b>.</p>
+<p style="background:#f5f3ff;border-right:4px solid #8b5cf6;padding:10px 14px;margin:12px 0"><b>הערת הצוות:</b><br>${esc(note).replace(/\n/g, "<br>")}</p>
+<p>אין צורך לפתוח פנייה חדשה – הטיפול ממשיך באותה פנייה.</p>
+<p>${button(link, "מעקב אחר הפנייה")}</p>`);
+  const text = `היי ${firstName(t.requester_name)},\nפנייתך (מס' ${t.id}) הועברה לצוות ${teamName}.\nהערת הצוות: ${note}\nמעקב: ${link}`;
+  return { subject, html, text };
+}
+
 /** Sent to a team mailbox when a ticket arrives (new or transferred). */
 export function teamEmail(
   t: TicketInfo & { requester_phone: string; floor: string; room: string },

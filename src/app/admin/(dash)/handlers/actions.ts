@@ -4,9 +4,10 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireStaff } from "@/lib/auth";
-import { handlerNameSchema } from "@/lib/validation";
+import { handlerNameSchema, teamContactSchema } from "@/lib/validation";
 
-const back = (err?: string) => redirect(`/admin/handlers${err ? `?error=${encodeURIComponent(err)}` : ""}`);
+const back = (err?: string, ok?: string) =>
+  redirect(`/admin/handlers${err ? `?error=${encodeURIComponent(err)}` : ok ? `?ok=${encodeURIComponent(ok)}` : ""}`);
 
 async function requireManager() {
   const staff = await requireStaff();
@@ -33,4 +34,16 @@ export async function setHandlerActive(id: number, active: boolean) {
   if (error) return back("השמירה נכשלה");
   revalidatePath("/admin", "layout");
   back();
+}
+
+/** Contact details shown to requesters on the tracking page. */
+export async function updateTeamContact(slug: string, formData: FormData) {
+  await requireManager();
+  const parsed = teamContactSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return back(parsed.error.issues[0].message);
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("teams").update(parsed.data).eq("slug", slug);
+  if (error) return back("השמירה נכשלה");
+  back(undefined, "פרטי הקשר נשמרו");
 }

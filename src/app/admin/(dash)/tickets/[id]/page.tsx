@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireStaff } from "@/lib/auth";
 import { addComment, cancelTicket, transferTicket, updateTicket } from "../../actions";
 import {
-  categoryLabel, SETTABLE_STATUSES, STATUSES, STATUS_STYLE, URGENCY_SHORT, URGENCY_STYLE, formatDate,
+  categoryLabel, SETTABLE_STATUSES, STATUSES, STATUS_BAR, STATUS_STYLE, URGENCY_SHORT, URGENCY_STYLE, formatDate,
   type Status, type Urgency,
 } from "@/lib/constants";
 
@@ -75,7 +75,8 @@ export default async function TicketPage({ params, searchParams }: PageProps<"/a
 
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
-          <div className="card space-y-4">
+          <div className="card space-y-4 overflow-hidden pt-0">
+            <div className={`-mx-5 h-1.5 ${STATUS_BAR[status]}`} />
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
                 <p className="text-sm text-slate-500">פנייה #{t.id} · {formatDate(t.created_at)}</p>
@@ -84,17 +85,17 @@ export default async function TicketPage({ params, searchParams }: PageProps<"/a
               <div className="flex flex-wrap gap-2">
                 <span className="badge bg-violet-100 text-violet-800">צוות {teamName}</span>
                 <span className={`badge ${URGENCY_STYLE[urgency]}`}>{URGENCY_SHORT[urgency]}</span>
-                <span className={`badge ${STATUS_STYLE[status]}`}>{STATUSES[status]}</span>
+                <span className={`badge px-3 py-1 text-sm ${STATUS_STYLE[status]}`}>{STATUSES[status]}</span>
               </div>
             </div>
-            <p className="whitespace-pre-wrap rounded-lg bg-slate-50 p-4 text-sm leading-relaxed">{t.description}</p>
+            <p className="whitespace-pre-wrap rounded-xl bg-slate-50 p-4 text-sm leading-relaxed ring-1 ring-slate-100">{t.description}</p>
             {attachmentUrl && (
               <a href={attachmentUrl} target="_blank" rel="noopener noreferrer" className="btn-secondary">
                 📎 צפייה בקובץ המצורף
               </a>
             )}
             {status === "cancelled" && t.cancel_reason && (
-              <p className="rounded-lg bg-slate-100 p-3 text-sm"><b>סיבת הביטול:</b> {t.cancel_reason}</p>
+              <p className="rounded-xl bg-red-50 p-3 text-sm text-red-900 ring-1 ring-red-200"><b>סיבת הביטול:</b> {t.cancel_reason}</p>
             )}
           </div>
 
@@ -113,7 +114,7 @@ export default async function TicketPage({ params, searchParams }: PageProps<"/a
                   );
                 }
                 return (
-                  <li key={e.id} className={`rounded-lg border p-3 text-sm ${KIND_STYLE[e.kind] ?? ""}`}>
+                  <li key={e.id} className={`rounded-xl border p-3 text-sm ${KIND_STYLE[e.kind] ?? ""}`}>
                     <p className="mb-1 text-xs font-medium text-slate-600">{author} · {KIND_LABEL[e.kind] ?? e.kind}</p>
                     <p className="whitespace-pre-wrap">{e.body}</p>
                     <p className="mt-1 text-xs text-slate-400">{formatDate(e.created_at)}</p>
@@ -186,6 +187,7 @@ export default async function TicketPage({ params, searchParams }: PageProps<"/a
                 className="field"
                 placeholder="הערת העברה (חובה) – למה מעבירים?"
               />
+              <p className="text-xs text-slate-500">👁️ ההערה תוצג לפונה בדף המעקב ותישלח אליו במייל.</p>
               <button className="btn w-full bg-violet-600 hover:bg-violet-700">
                 העברה לצוות {otherTeams.length === 1 ? otherTeams[0].name : ""}
               </button>

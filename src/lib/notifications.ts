@@ -1,6 +1,6 @@
 import "server-only";
 import { createAdminClient } from "./supabase/admin";
-import { cancelledEmail, receivedEmail, resolvedEmail, sendMail, teamEmail } from "./mail";
+import { cancelledEmail, transferredEmail, receivedEmail, resolvedEmail, sendMail, teamEmail } from "./mail";
 
 /**
  * All outgoing e-mail goes through here. Sending never throws: a failure is
@@ -22,7 +22,11 @@ async function logFailure(ticketId: number, what: string, error: string) {
     .insert({ ticket_id: ticketId, kind: "email", body: `שליחת מייל (${what}) נכשלה: ${error}`.slice(0, 1000) });
 }
 
-type RequesterMail = { kind: "received" } | { kind: "resolved" } | { kind: "cancelled"; reason: string };
+type RequesterMail =
+  | { kind: "received" }
+  | { kind: "resolved" }
+  | { kind: "cancelled"; reason: string }
+  | { kind: "transferred"; teamName: string; note: string };
 
 export async function emailRequester(ticketId: number, mail: RequesterMail) {
   if (mail.kind === "received" && process.env.MAIL_ON_CREATE === "false") return;
@@ -32,6 +36,7 @@ export async function emailRequester(ticketId: number, mail: RequesterMail) {
   const msg =
     mail.kind === "received" ? receivedEmail(t)
     : mail.kind === "resolved" ? resolvedEmail(t)
+    : mail.kind === "transferred" ? transferredEmail(t, mail.teamName, mail.note)
     : cancelledEmail(t, mail.reason);
 
   const res = await sendMail(t.requester_email, msg.subject, msg.html, msg.text);

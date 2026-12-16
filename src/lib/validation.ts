@@ -81,3 +81,12 @@ export function fieldErrors(error: z.ZodError): Record<string, string> {
 export const handlerNameSchema = z.object({
   full_name: z.string().trim().min(2, "שם קצר מדי").max(80, "שם ארוך מדי"),
 });
+
+const optional = (max: number) =>
+  z.string().trim().max(max).transform((v) => (v === "" ? null : v));
+
+export const teamContactSchema = z.object({
+  contact_phone: optional(40).refine((v) => v === null || /^[\d\s+*#()-]{3,}$/.test(v), "מספר טלפון לא תקין"),
+  contact_email: optional(120).refine((v) => v === null || z.email().safeParse(v).success, "כתובת מייל לא תקינה"),
+  contact_note: optional(200),
+});

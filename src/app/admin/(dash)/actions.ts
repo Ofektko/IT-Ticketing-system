@@ -94,10 +94,14 @@ export async function transferTicket(ticketId: number, formData: FormData) {
     ticket_id: ticketId,
     author_id: staff.id,
     kind: "transfer",
-    body: `הועברה מצוות ${fromName} לצוות ${target.name}: ${parsed.data.note}`,
+    body: `הפנייה הועברה מצוות ${fromName} לצוות ${target.name}.\n${parsed.data.note}`,
+    is_public: true, // the requester sees why and to whom it moved
   });
 
-  await emailTeam(ticketId, { transferredFrom: current.team });
+  await Promise.all([
+    emailTeam(ticketId, { transferredFrom: current.team }),
+    emailRequester(ticketId, { kind: "transferred", teamName: target.name, note: parsed.data.note }),
+  ]);
   revalidatePath("/admin");
   back(ticketId);
 }

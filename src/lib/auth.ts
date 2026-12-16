@@ -18,15 +18,15 @@ export type Staff = {
  */
 export const requireStaff = cache(async (): Promise<Staff> => {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/admin/login");
+  // Verified locally against the project's signing keys (see proxy.ts).
+  const { data } = await supabase.auth.getClaims();
+  const userId = data?.claims?.sub;
+  if (!userId) redirect("/admin/login");
 
   const { data: staff } = await supabase
     .from("technicians")
     .select("id, full_name, email, role, team, active")
-    .eq("id", user.id)
+    .eq("id", userId)
     .maybeSingle();
 
   if (!staff || !staff.active) redirect("/admin/login?error=not_staff");
