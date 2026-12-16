@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireStaff } from "@/lib/auth";
-import { handlerNameSchema, teamContactSchema } from "@/lib/validation";
+import { handlerNameSchema, moveApproverSchema, teamContactSchema } from "@/lib/validation";
 
 const back = (err?: string, ok?: string) =>
   redirect(`/admin/handlers${err ? `?error=${encodeURIComponent(err)}` : ok ? `?ok=${encodeURIComponent(ok)}` : ""}`);
@@ -68,4 +68,18 @@ export async function deleteHandler(id: number) {
   if (error) return back("המחיקה נכשלה");
   revalidatePath("/admin", "layout");
   back(undefined, "השם הוסר מהרשימה");
+}
+
+/** Who pre-approves workstation moves – shown to requesters in the request form. */
+export async function updateMoveApprover(formData: FormData) {
+  await requireManager();
+  const parsed = moveApproverSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return back(parsed.error.issues[0].message);
+
+  const supabase = await createClient();
+  const rows = Object.entries(parsed.data).map(([key, value]) => ({ key, value, updated_at: new Date().toISOString() }));
+  const { error } = await supabase.from("org_settings").upsert(rows);
+  if (error) return back("השמירה נכשלה");
+  revalidatePath("/", "layout");
+  back(undefined, "פרטי הגורם המאשר נשמרו");
 }

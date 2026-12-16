@@ -101,3 +101,9 @@ export const passwordSchema = z
   })
   .refine((d) => d.next === d.confirm, { message: "הסיסמאות החדשות אינן תואמות", path: ["confirm"] })
   .refine((d) => d.next !== d.current, { message: "הסיסמה החדשה זהה לנוכחית", path: ["next"] });
+
+export const moveApproverSchema = z.object({
+  move_approver_title: optional(60),
+  move_approver_name: optional(60),
+  move_approver_phone: optional(40).refine((v) => v === null || PHONE.test(v), "מספר טלפון לא תקין"),
+});

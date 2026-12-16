@@ -7,11 +7,17 @@ import { CATEGORIES, CATEGORY_HINTS, type Category } from "@/lib/constants";
 const REMEMBERED = ["requester_name", "requester_email", "requester_phone", "floor", "room"];
 const STORAGE_KEY = "helpdesk:requester";
 
-export function TicketForm({ floors }: { floors: string[] }) {
+type MoveApprover = { name: string; title: string; phone: string };
+
+export function TicketForm({ floors, moveApprover }: { floors: string[]; moveApprover: MoveApprover }) {
   const [state, action, pending] = useActionState<SubmitState, FormData>(submitTicket, {});
   const formRef = useRef<HTMLFormElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const warnRef = useRef<HTMLDialogElement>(null);
+  const moveRef = useRef<HTMLDialogElement>(null);
+  // Workstation moves: the requester must confirm prior approval in a dialog first.
+  const [moveApproved, setMoveApproved] = useState(false);
+  const approver = [moveApprover.title, moveApprover.name].filter(Boolean).join(" – ") || "הגורם המאשר";
   const [fileName, setFileName] = useState<string | null>(null);
   const v = state.values ?? {};
   const [category, setCategory] = useState<string>(v.category ?? "");
@@ -26,6 +32,7 @@ export function TicketForm({ floors }: { floors: string[] }) {
   if (state.values !== prevValues) {
     setPrevValues(state.values);
     setCategory(state.values?.category ?? "");
+    setMoveApproved(state.values?.move_approved === "yes");
     setEdited(new Set());
     setFileName(null);
   }
@@ -50,6 +57,16 @@ export function TicketForm({ floors }: { floors: string[] }) {
   }
 
   const hint = CATEGORY_HINTS[category as Category];
+
+  /** Not approved yet: undo the selection as if nothing was chosen, and go back to the top. */
+  function notYet() {
+    moveRef.current?.close();
+    const radio = formRef.current?.querySelector<HTMLInputElement>('input[name="category"][value="workstation_move"]');
+    if (radio) radio.checked = false;
+    setCategory("");
+    setMoveApproved(false);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
 
   return (
     <form
@@ -115,7 +132,13 @@ export function TicketForm({ floors }: { floors: string[] }) {
                 name="category"
                 value={k}
                 defaultChecked={v.category === k}
-                onChange={() => setCategory(k)}
+                onChange={() => {
+                  setCategory(k);
+                  if (k === "workstation_move") {
+                    setMoveApproved(false);
+                    moveRef.current?.showModal();
+                  }
+                }}
                 className="h-4 w-4 shrink-0 accent-blue-600"
                 required
               />
@@ -123,6 +146,13 @@ export function TicketForm({ floors }: { floors: string[] }) {
             </label>
           ))}
         </div>
+        <input type="hidden" name="move_approved" value={moveApproved ? "yes" : ""} />
+        {category === "workstation_move" && moveApproved && (
+          <p className="mt-2 rounded-xl bg-green-50 px-3 py-2 text-sm text-green-900 ring-1 ring-green-200">
+            ✅ אישרת שקיבלת אישור מקדים. <b>נא לצרף בהמשך הטופס את האישור מטעם {moveApprover.title || "הגורם המאשר"}</b> –
+            למשל צילום מסך של הודעת WhatsApp.
+          </p>
+        )}
         {category === "other" && (
           <input
             name="category_other"
@@ -150,7 +180,13 @@ export function TicketForm({ floors }: { floors: string[] }) {
       </Field>
 
       <div>
-        <span className="label">צירוף קובץ (לא חובה)</span>
+        <span className="label">
+          {category === "workstation_move" ? (
+            <>צירוף קובץ – אישור להעברת העמדות <span className="text-red-600">*</span></>
+          ) : (
+            "צירוף קובץ (לא חובה)"
+          )}
+        </span>
         {/* Visually hidden; opened only after the user acknowledges the warning dialog. */}
         <input
           ref={fileRef}
@@ -222,6 +258,49 @@ export function TicketForm({ floors }: { floors: string[] }) {
           </div>
         </dialog>
       </div>
+
+      <dialog
+        ref={moveRef}
+        aria-labelledby="move-title"
+        onCancel={(ev) => {
+          ev.preventDefault(); // Esc = "not yet"
+          notYet();
+        }}
+        className="m-auto w-[min(92vw,28rem)] rounded-3xl p-0 shadow-2xl backdrop:bg-slate-900/50 backdrop:backdrop-blur-sm"
+      >
+        <div className="space-y-4 p-6 text-center" dir="rtl">
+          <p className="text-4xl">🖥️↔️</p>
+          <h2 id="move-title" className="text-lg font-bold">העברת עמדות מחייבת אישור מקדים</h2>
+          <p className="rounded-xl bg-amber-50 px-3 py-3 text-sm text-amber-950 ring-1 ring-amber-200">
+            על מנת לבצע העברת עמדות יש לקבל <b>אישור מקדים מ{approver}</b>.
+            {moveApprover.phone && (
+              <>
+                <br />
+                טלפון:{" "}
+                <a href={`tel:${moveApprover.phone.replace(/[^\d+*#]/g, "")}`} className="font-bold underline" dir="ltr">
+                  {moveApprover.phone}
+                </a>
+              </>
+            )}
+          </p>
+          <p className="text-sm font-semibold text-slate-700">קיבלת אישור?</p>
+          <div className="flex flex-col gap-2">
+            <button
+              type="button"
+              className="btn bg-green-600 py-3 hover:bg-green-700"
+              onClick={() => {
+                setMoveApproved(true);
+                moveRef.current?.close();
+              }}
+            >
+              ✓ דיברתי עם {moveApprover.name || "הגורם המאשר"} ואושר
+            </button>
+            <button type="button" className="btn bg-red-600 py-3 hover:bg-red-700" onClick={notYet}>
+              עוד לא דיברתי – אדבר מאוחר יותר
+            </button>
+          </div>
+        </div>
+      </dialog>
 
       {/* Honeypot – hidden from humans, bots tend to fill it */}
       <div aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 overflow-hidden">

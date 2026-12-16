@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireStaff } from "@/lib/auth";
 import { ConfirmButton } from "@/components/confirm-button";
-import { addHandler, deleteHandler, renameHandler, setHandlerActive, updateTeamContact } from "./actions";
+import { addHandler, deleteHandler, renameHandler, setHandlerActive, updateMoveApprover, updateTeamContact } from "./actions";
 
 export const metadata = { title: "הגדרות" };
 
@@ -12,10 +12,12 @@ export default async function SettingsPage({ searchParams }: PageProps<"/admin/h
   const { error, ok } = await searchParams;
 
   const supabase = await createClient();
-  const [{ data: handlers }, { data: teams }] = await Promise.all([
+  const [{ data: handlers }, { data: teams }, { data: settings }] = await Promise.all([
     supabase.from("handlers").select("id, full_name, active").order("active", { ascending: false }).order("full_name"),
     supabase.from("teams").select("slug, name, contact_civil_phone, contact_red_phone, contact_voip, contact_note").order("slug"),
+    supabase.from("org_settings").select("key, value"),
   ]);
+  const setting = (k: string) => settings?.find((s) => s.key === k)?.value ?? "";
 
   return (
     <div className="mx-auto max-w-3xl space-y-8">
@@ -54,6 +56,30 @@ export default async function SettingsPage({ searchParams }: PageProps<"/admin/h
             </form>
           ))}
         </div>
+      </section>
+
+      <section className="space-y-3">
+        <div>
+          <h2 className="text-lg font-bold">אישור העברת עמדות</h2>
+          <p className="text-sm text-slate-600">
+            מוצג לפונה בחלון קופץ כשהוא בוחר &quot;בקשה להעברת עמדות&quot;. הפונה חייב לאשר שקיבל אישור ולצרף אותו.
+          </p>
+        </div>
+        <form action={updateMoveApprover} className="card grid gap-3 sm:grid-cols-3 sm:items-end">
+          <div>
+            <label className="label" htmlFor="move_approver_title">תפקיד / גורם</label>
+            <input id="move_approver_title" name="move_approver_title" defaultValue={setting("move_approver_title")} className="field" maxLength={60} />
+          </div>
+          <div>
+            <label className="label" htmlFor="move_approver_name">שם</label>
+            <input id="move_approver_name" name="move_approver_name" defaultValue={setting("move_approver_name")} className="field" maxLength={60} />
+          </div>
+          <div>
+            <label className="label" htmlFor="move_approver_phone">טלפון</label>
+            <input id="move_approver_phone" name="move_approver_phone" defaultValue={setting("move_approver_phone")} className="field" dir="ltr" inputMode="tel" maxLength={40} />
+          </div>
+          <button className="btn sm:col-span-3">שמירה</button>
+        </form>
       </section>
 
       <section className="space-y-3">

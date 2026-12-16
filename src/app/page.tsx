@@ -1,7 +1,11 @@
+import { connection } from "next/server";
 import { TicketForm } from "./ticket-form";
 import { ORG } from "@/lib/org";
+import { getMoveApprover } from "@/lib/settings";
 
-export default function Home() {
+export default async function Home() {
+  await connection(); // read the current approver on every visit, not at build time
+  const moveApprover = await getMoveApprover();
   return (
     <div className="relative flex-1 overflow-hidden">
       {/* soft background band behind the header */}
@@ -25,7 +29,7 @@ export default function Home() {
             חל איסור לשתף מידע מסווג בדף זה
           </div>
 
-          <TicketForm floors={ORG.floors} />
+          <TicketForm floors={ORG.floors} moveApprover={moveApprover} />
         </div>
 
         <p className="mt-6 text-center text-sm text-slate-500">

@@ -9,6 +9,7 @@ import { clientIpHash, checkAndRecord } from "@/lib/rate-limit";
 import { emailRequester, emailTeam } from "@/lib/notifications";
 import { ATTACHMENT_MAX_BYTES, ATTACHMENT_TYPES, RATE_LIMIT } from "@/lib/constants";
 import { ORG } from "@/lib/org";
+import { approverLabel, getMoveApprover } from "@/lib/settings";
 
 export type SubmitState = {
   message?: string;
@@ -46,6 +47,15 @@ export async function submitTicket(_prev: SubmitState, formData: FormData): Prom
       return { errors: { attachment: "ניתן לצרף תמונה או PDF בלבד" }, values: raw, message: "נא לתקן את השדות המסומנים." };
   }
 
+  // Workstation moves need prior approval, and the approval itself attached as proof.
+  const isMove = parsed.data.category === "workstation_move";
+  if (isMove) {
+    const errors: Record<string, string> = {};
+    if (raw.move_approved !== "yes") errors.category = "העברת עמדות מחייבת אישור מקדים";
+    if (!hasFile) errors.attachment = "יש לצרף את האישור להעברת העמדות";
+    if (Object.keys(errors).length) return { errors, values: raw, message: "נא לתקן את השדות המסומנים." };
+  }
+
   const db = createAdminClient();
 
   const allowed = await checkAndRecord(db, await clientIpHash());
@@ -78,6 +88,14 @@ export async function submitTicket(_prev: SubmitState, formData: FormData): Prom
   if (error || !ticket) {
     console.error("insert failed", error);
     return { values: raw, message: "אירעה שגיאה בשמירת הפנייה. נסו שוב בעוד רגע." };
+  }
+
+  if (isMove) {
+    await db.from("ticket_events").insert({
+      ticket_id: ticket.id,
+      kind: "note",
+      body: `הפונה הצהיר שקיבל אישור מקדים להעברת העמדות מ${approverLabel(await getMoveApprover())} וצירף אישור.`,
+    });
   }
 
   // Non-blocking: the employee sees the confirmation page immediately.
