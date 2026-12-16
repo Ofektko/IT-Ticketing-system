@@ -18,6 +18,11 @@ type Analytics = {
   categories: { category: string; count: number }[];
   handlers: HandlerRow[];
   reopens: { count: number; by_requester: number; tickets: number; list: Reopen[] };
+  feedback: Feedback[];
+};
+type Feedback = {
+  ticket_id: number; rating: number; comment: string | null; created_at: string; category: string;
+  category_other: string | null; requester_name: string; status: Status; closed_team: string | null; handler: string | null;
 };
 type Reopen = {
   id: number; ticket_id: number; reopened_at: string; prev_status: Status; closed_at: string | null;
@@ -136,7 +141,8 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/admin/
             <Tile
               label="דירוג ממוצע"
               value={a.rating.avg != null ? `${Number(a.rating.avg).toFixed(1)} ★` : "—"}
-              sub={`${a.rating.n} דירוגים`}
+              sub={`${a.rating.n} דירוגים · למשובים המלאים ↓`}
+              href="#feedback"
             />
             <Tile
               label="נפתחו מחדש"
@@ -253,6 +259,13 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/admin/
             )}
           </section>
 
+          <FeedbackList
+            all={a.feedback}
+            filter={one("fb")}
+            qs={(fb) => `${qs(fb ? { fb } : {})}#feedback`}
+            teamNames={Object.fromEntries((teams ?? []).map((t) => [t.slug, t.name]))}
+          />
+
           <ReopenList reopens={a.reopens} teamNames={Object.fromEntries((teams ?? []).map((t) => [t.slug, t.name]))} />
 
           <p className="text-xs text-slate-500">
@@ -277,6 +290,63 @@ function Tile({ label, value, sub, href, warn }: { label: string; value: string;
   );
   const cls = `card p-4 ${warn ? "ring-1 ring-orange-200" : ""}`;
   return href ? <a href={href} className={`${cls} block transition hover:ring-2 hover:ring-orange-300`}>{body}</a> : <div className={cls}>{body}</div>;
+}
+
+function FeedbackList({ all, filter, qs, teamNames }: {
+  all: Feedback[]; filter: string; qs: (fb: string) => string; teamNames: Record<string, string>;
+}) {
+  const shown = all.filter((f) => (filter === "low" ? f.rating <= 3 : filter === "text" ? !!f.comment : true));
+  const tabs = [
+    { key: "", label: `הכול (${all.length})` },
+    { key: "text", label: `עם מלל (${all.filter((f) => f.comment).length})` },
+    { key: "low", label: `דירוג נמוך 1–3 (${all.filter((f) => f.rating <= 3).length})` },
+  ];
+  return (
+    <section id="feedback" className="card scroll-mt-24 space-y-4">
+      <div>
+        <h2 className="text-lg font-bold">דירוגים ומשובים</h2>
+        <p className="text-xs text-slate-500">מה שהפונים כתבו אחרי שהפנייה טופלה · לפי תאריך הדירוג, מהחדש לישן</p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {tabs.map((t) => (
+          <Link
+            key={t.key}
+            href={qs(t.key)}
+            className={`rounded-full px-3 py-1 text-sm font-semibold ${filter === t.key ? "bg-slate-800 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}
+          >
+            {t.label}
+          </Link>
+        ))}
+      </div>
+      {shown.length ? (
+        <ul className="divide-y divide-slate-100">
+          {shown.map((f) => (
+            <li key={`${f.ticket_id}-${f.created_at}`} className="py-3 text-sm">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span className={`text-lg tracking-tight ${f.rating <= 2 ? "text-red-500" : f.rating === 3 ? "text-amber-500" : "text-amber-400"}`} title={`${f.rating} מתוך 5`}>
+                  {"★".repeat(f.rating)}<span className="text-slate-200">{"★".repeat(5 - f.rating)}</span>
+                </span>
+                <Link href={`/admin/tickets/${f.ticket_id}`} className="font-bold text-blue-700 hover:underline">#{f.ticket_id}</Link>
+                <span className="font-semibold">{categoryLabel(f.category, f.category_other)}</span>
+                <span className="text-slate-500">· {f.requester_name}</span>
+                <span className="text-slate-500">
+                  · טיפל: {f.handler ?? "—"}{f.closed_team && ` (צוות ${teamNames[f.closed_team] ?? f.closed_team})`}
+                </span>
+                <span className="ms-auto text-xs text-slate-400">{formatDate(f.created_at)}</span>
+              </div>
+              {f.comment ? (
+                <p className="mt-2 rounded-lg bg-slate-50 p-3 whitespace-pre-wrap ring-1 ring-slate-100">{f.comment}</p>
+              ) : (
+                <p className="mt-1 text-xs text-slate-400">ללא מלל</p>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <Empty />
+      )}
+    </section>
+  );
 }
 
 function ReopenList({ reopens, teamNames }: { reopens: Analytics["reopens"]; teamNames: Record<string, string> }) {
