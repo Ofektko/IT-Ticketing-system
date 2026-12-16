@@ -37,4 +37,3 @@ begin
 end $$;
 
 create index tickets_closed_at_idx on tickets (closed_at) where closed_at is not null;
-create index tickets_created_at_idx on tickets (created_at);
