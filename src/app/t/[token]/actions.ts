@@ -48,6 +48,11 @@ export async function reopenTicket(token: string, formData: FormData) {
     body: parsed.data.message,
     is_public: true,
   });
+  // The DB trigger snapshotted how the ticket was closed; attach the requester's reason.
+  const { data: last } = await db
+    .from("ticket_reopens").select("id").eq("ticket_id", t.id)
+    .order("id", { ascending: false }).limit(1).maybeSingle();
+  if (last) await db.from("ticket_reopens").update({ message: parsed.data.message }).eq("id", last.id);
   await emailTeam(t.id, { reopened: true });
   redirect(`/t/${token}?done=reopen`);
 }

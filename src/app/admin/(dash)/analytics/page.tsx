@@ -2,14 +2,14 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireStaff } from "@/lib/auth";
-import { categoryLabel } from "@/lib/constants";
+import { categoryLabel, formatDate, STATUSES, STATUS_STYLE, type Status } from "@/lib/constants";
 import { formatDay, formatHours, todayIL } from "@/lib/duration";
 
 export const metadata = { title: "ניתוח נתונים" };
 
 type Stat = { avg: number | null; median: number | null; n: number };
 type HandlerRow = {
-  id: number; full_name: string; active: boolean; resolved: number; cancelled: number;
+  id: number; full_name: string; active: boolean; resolved: number; cancelled: number; reopened: number;
   avg_handling: number | null; median_handling: number | null; avg_rating: number | null; ratings: number;
 };
 type Analytics = {
@@ -17,6 +17,14 @@ type Analytics = {
   handling: Stat; total: Stat; rating: { avg: number | null; n: number };
   categories: { category: string; count: number }[];
   handlers: HandlerRow[];
+  reopens: { count: number; by_requester: number; tickets: number; list: Reopen[] };
+};
+type Reopen = {
+  id: number; ticket_id: number; reopened_at: string; prev_status: Status; closed_at: string | null;
+  closed_team: string | null; closed_handler: string | null; by_requester: boolean; reopened_by_name: string | null;
+  message: string | null; after_h: number | null; category: string; category_other: string | null;
+  requester_name: string; current_status: Status; current_handler: string | null; rating: number | null;
+  times_reopened: number;
 };
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -111,7 +119,7 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/admin/
         <p role="alert" className="rounded-xl bg-red-50 p-4 text-red-800 ring-1 ring-red-200">טעינת הנתונים נכשלה.</p>
       ) : (
         <>
-          <section className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+          <section className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
             <Tile label="פניות שנפתחו" value={a.opened.toLocaleString("he-IL")} />
             <Tile label="טופלו" value={a.resolved.toLocaleString("he-IL")} />
             <Tile label="בוטלו" value={a.cancelled.toLocaleString("he-IL")} />
@@ -129,6 +137,13 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/admin/
               label="דירוג ממוצע"
               value={a.rating.avg != null ? `${Number(a.rating.avg).toFixed(1)} ★` : "—"}
               sub={`${a.rating.n} דירוגים`}
+            />
+            <Tile
+              label="נפתחו מחדש"
+              value={a.reopens.count.toLocaleString("he-IL")}
+              sub={a.reopens.count ? `${a.reopens.by_requester} ע״י הפונה · פירוט למטה` : "הפונה לא היה מרוצה מהפתרון"}
+              href={a.reopens.count ? "#reopens" : undefined}
+              warn={a.reopens.count > 0}
             />
           </section>
 
@@ -199,6 +214,7 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/admin/
                     <th className="px-4 py-2.5 font-medium">גורם מטפל</th>
                     <th className="w-1/3 px-4 py-2.5 font-medium">טופלו</th>
                     <th className="px-4 py-2.5 font-medium">בוטלו</th>
+                    <th className="px-4 py-2.5 font-medium">נפתחו מחדש</th>
                     <th className="px-4 py-2.5 font-medium">זמן טיפול ממוצע</th>
                     <th className="px-4 py-2.5 font-medium">חציון</th>
                     <th className="px-4 py-2.5 font-medium">דירוג</th>
@@ -221,6 +237,7 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/admin/
                         </div>
                       </td>
                       <td className="px-4 py-2.5 text-slate-600">{h.cancelled}</td>
+                      <td className={`px-4 py-2.5 ${h.reopened ? "font-bold text-orange-700" : "text-slate-400"}`}>{h.reopened}</td>
                       <td className="px-4 py-2.5 font-semibold whitespace-nowrap">{formatHours(h.avg_handling)}</td>
                       <td className="px-4 py-2.5 whitespace-nowrap text-slate-600">{formatHours(h.median_handling)}</td>
                       <td className="px-4 py-2.5 whitespace-nowrap">
@@ -236,10 +253,13 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/admin/
             )}
           </section>
 
+          <ReopenList reopens={a.reopens} teamNames={Object.fromEntries((teams ?? []).map((t) => [t.slug, t.name]))} />
+
           <p className="text-xs text-slate-500">
             זמן טיפול = מהרגע שהפנייה נלקחה לטיפול (יצאה מ&quot;חדשה&quot; או שויך גורם מטפל) ועד הסגירה.
             ממוצעי הזמנים מחושבים על פניות שטופלו בלבד; פניות שבוטלו נספרות בנפרד.
             החציון = הזמן שחצי מהפניות טופלו מהר ממנו – לא מושפע מפנייה חריגה אחת.
+            פתיחה מחדש נספרת לפי תאריך הפתיחה מחדש, ומשויכת לגורם המטפל ולצוות שסגרו את הפנייה.
           </p>
         </>
       )}
@@ -247,12 +267,80 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/admin/
   );
 }
 
-function Tile({ label, value, sub }: { label: string; value: string; sub?: string }) {
-  return (
-    <div className="card p-4">
+function Tile({ label, value, sub, href, warn }: { label: string; value: string; sub?: string; href?: string; warn?: boolean }) {
+  const body = (
+    <>
       <p className="text-xs font-medium text-slate-500">{label}</p>
-      <p className="mt-1 text-3xl font-bold text-slate-800">{value}</p>
+      <p className={`mt-1 text-3xl font-bold ${warn ? "text-orange-700" : "text-slate-800"}`}>{value}</p>
       {sub && <p className="mt-1 text-xs leading-snug text-slate-500">{sub}</p>}
+    </>
+  );
+  const cls = `card p-4 ${warn ? "ring-1 ring-orange-200" : ""}`;
+  return href ? <a href={href} className={`${cls} block transition hover:ring-2 hover:ring-orange-300`}>{body}</a> : <div className={cls}>{body}</div>;
+}
+
+function ReopenList({ reopens, teamNames }: { reopens: Analytics["reopens"]; teamNames: Record<string, string> }) {
+  return (
+    <section id="reopens" className="card scroll-mt-24 space-y-4">
+      <div>
+        <h2 className="text-lg font-bold">פניות שנפתחו מחדש</h2>
+        <p className="text-xs text-slate-500">
+          {reopens.count
+            ? `${reopens.count} פתיחות מחדש של ${reopens.tickets} פניות בטווח · מהחדש לישן · לחיצה על מספר הפנייה פותחת אותה`
+            : "פנייה שנסגרה והפונה (או הצוות) פתח אותה שוב – כי הבעיה לא נפתרה."}
+        </p>
+      </div>
+      {reopens.list.length ? (
+        <ul className="space-y-3">
+          {reopens.list.map((r) => (
+            <li key={r.id} className="rounded-xl border border-orange-200 bg-orange-50/40 p-4 text-sm">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <Link href={`/admin/tickets/${r.ticket_id}`} className="text-base font-bold text-blue-700 hover:underline">
+                  #{r.ticket_id}
+                </Link>
+                <span className="font-semibold">{categoryLabel(r.category, r.category_other)}</span>
+                <span className="text-slate-500">· {r.requester_name}</span>
+                {r.times_reopened > 1 && (
+                  <span className="badge bg-red-100 text-red-800">נפתחה מחדש {r.times_reopened} פעמים</span>
+                )}
+                <span className={`badge ms-auto ${STATUS_STYLE[r.current_status]}`}>כעת: {STATUSES[r.current_status]}</span>
+              </div>
+
+              <dl className="mt-3 grid gap-x-6 gap-y-1.5 sm:grid-cols-2">
+                <Fact k="נסגרה ע״י">
+                  {r.closed_handler ?? <span className="text-slate-400">ללא גורם מטפל</span>}
+                  {r.closed_team && <span className="text-slate-500"> · צוות {teamNames[r.closed_team] ?? r.closed_team}</span>}
+                </Fact>
+                <Fact k="אופן הסגירה">{r.prev_status === "cancelled" ? "בוטלה" : "סומנה כטופלה"} · {formatDate(r.closed_at)}</Fact>
+                <Fact k="נפתחה מחדש">
+                  {formatDate(r.reopened_at)}
+                  {r.after_h != null && <span className="text-slate-500"> · {formatHours(r.after_h)} אחרי הסגירה</span>}
+                </Fact>
+                <Fact k="נפתחה ע״י">{r.by_requester ? "הפונה" : `צוות (${r.reopened_by_name ?? "טכנאי"})`}</Fact>
+                <Fact k="מטפל כעת">{r.current_handler ?? <span className="text-slate-400">טרם שויך</span>}</Fact>
+                <Fact k="דירוג שניתן">{r.rating != null ? `${r.rating} ★` : <span className="text-slate-400">לא דורג</span>}</Fact>
+              </dl>
+
+              {r.message && (
+                <p className="mt-3 rounded-lg bg-white p-3 whitespace-pre-wrap ring-1 ring-orange-100">
+                  <span className="font-semibold">סיבת הפתיחה מחדש: </span>{r.message}
+                </p>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <Empty />
+      )}
+    </section>
+  );
+}
+
+function Fact({ k, children }: { k: string; children: React.ReactNode }) {
+  return (
+    <div className="flex gap-2">
+      <dt className="shrink-0 text-slate-500">{k}:</dt>
+      <dd className="font-medium">{children}</dd>
     </div>
   );
 }

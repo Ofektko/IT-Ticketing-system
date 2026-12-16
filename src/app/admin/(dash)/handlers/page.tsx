@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireStaff } from "@/lib/auth";
 import { ConfirmButton } from "@/components/confirm-button";
-import { addHandler, deleteHandler, renameHandler, setHandlerActive, updateMoveApprover, updateTeamContact } from "./actions";
+import { addHandler, deleteHandler, renameHandler, sendTestEmail, setHandlerActive, updateMoveApprover, updateTeamContact } from "./actions";
 
 export const metadata = { title: "הגדרות" };
 
@@ -20,6 +20,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/admin/h
   ]);
   const usage = (usageRows as { db_bytes: number; storage_bytes: number; files: number; tickets: number }[] | null)?.[0];
   const retentionDays = Math.max(30, Number(process.env.ATTACHMENT_RETENTION_DAYS) || 180);
+  const mailFrom = process.env.SMTP_HOST ? process.env.MAIL_FROM || process.env.SMTP_USER : "";
   const setting = (k: string) => settings?.find((s) => s.key === k)?.value ?? "";
 
   return (
@@ -43,6 +44,23 @@ export default async function SettingsPage({ searchParams }: PageProps<"/admin/h
           </div>
         </section>
       )}
+
+      <section className="space-y-3">
+        <div>
+          <h2 className="text-lg font-bold">בדיקת שליחת מיילים</h2>
+          <p className="text-sm text-slate-600">
+            {mailFrom ? <>המיילים יוצאים מ-<span dir="ltr">{mailFrom}</span>. </> : <>שרת הדואר לא מוגדר – מיילים לא נשלחים. </>}
+            כל מייל שנשלח (או נכשל) מתועד גם בהיסטוריה של הפנייה.
+          </p>
+        </div>
+        <form action={sendTestEmail} className="card flex flex-col gap-3 sm:flex-row sm:items-end">
+          <label className="flex-1 text-sm font-medium">
+            שליחת מייל בדיקה אל
+            <input name="to" type="email" dir="ltr" required maxLength={200} defaultValue={staff.email} className="field mt-1" />
+          </label>
+          <button className="btn">שליחה</button>
+        </form>
+      </section>
 
       <section className="space-y-3">
         <div>

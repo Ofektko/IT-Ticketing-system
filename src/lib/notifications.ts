@@ -16,10 +16,29 @@ async function loadTicket(id: number) {
   return data;
 }
 
-async function logFailure(ticketId: number, what: string, error: string) {
+const MAIL_LABEL = {
+  received: "אישור קבלת פנייה",
+  resolved: "הפנייה טופלה + בקשת דירוג",
+  cancelled: "הודעת ביטול",
+  transferred: "הודעת העברה בין צוותים",
+} as const;
+
+/** a***@gmail.com – enough to spot a typo without repeating the address everywhere. */
+const maskEmail = (e: string) => e.replace(/^(.{1,3})[^@]*(@.*)$/, "$1***$2");
+
+/**
+ * Every send attempt is written to the ticket's internal timeline, so staff can see
+ * whether the requester was e-mailed: sent (email_sent), skipped, or failed (email, red).
+ */
+async function logMail(ticketId: number, what: string, to: string, res: Awaited<ReturnType<typeof sendMail>>) {
+  const body = !res.ok
+    ? `שליחת מייל (${what}) אל ${maskEmail(to)} נכשלה: ${res.error}`
+    : res.skipped
+      ? `מייל (${what}) לא נשלח – שרת הדואר לא מוגדר`
+      : `נשלח מייל (${what}) אל ${maskEmail(to)}`;
   await createAdminClient()
     .from("ticket_events")
-    .insert({ ticket_id: ticketId, kind: "email", body: `שליחת מייל (${what}) נכשלה: ${error}`.slice(0, 1000) });
+    .insert({ ticket_id: ticketId, kind: res.ok && !res.skipped ? "email_sent" : "email", body: body.slice(0, 1000) });
 }
 
 type RequesterMail =
@@ -31,7 +50,16 @@ type RequesterMail =
 export async function emailRequester(ticketId: number, mail: RequesterMail) {
   if (mail.kind === "received" && process.env.MAIL_ON_CREATE === "false") return;
   const t = await loadTicket(ticketId);
-  if (!t?.requester_email) return; // e-mail is optional in the form
+  if (!t) return;
+  if (!t.requester_email) {
+    // E-mail is optional in the form. Worth noting when the requester misses the rating request.
+    if (mail.kind === "resolved" || mail.kind === "cancelled")
+      await createAdminClient().from("ticket_events").insert({
+        ticket_id: ticketId, kind: "email_sent",
+        body: `לא נשלח מייל (${MAIL_LABEL[mail.kind]}) – הפונה לא השאיר כתובת מייל`,
+      });
+    return;
+  }
 
   const msg =
     mail.kind === "received" ? receivedEmail(t)
@@ -40,7 +68,7 @@ export async function emailRequester(ticketId: number, mail: RequesterMail) {
     : cancelledEmail(t, mail.reason);
 
   const res = await sendMail(t.requester_email, msg.subject, msg.html, msg.text);
-  if (!res.ok) await logFailure(ticketId, `לפונה – ${mail.kind}`, res.error);
+  await logMail(ticketId, `לפונה – ${MAIL_LABEL[mail.kind]}`, t.requester_email, res);
 }
 
 export async function emailTeam(ticketId: number, opts: { transferredFrom?: string; reopened?: boolean } = {}) {
@@ -58,5 +86,5 @@ export async function emailTeam(ticketId: number, opts: { transferredFrom?: stri
 
   const msg = teamEmail(t, { teamName: team.name, transferredFrom: fromName, reopened: opts.reopened });
   const res = await sendMail(team.notify_email, msg.subject, msg.html, msg.text);
-  if (!res.ok) await logFailure(ticketId, `לצוות ${team.name}`, res.error);
+  await logMail(ticketId, `לצוות ${team.name}`, team.notify_email, res);
 }

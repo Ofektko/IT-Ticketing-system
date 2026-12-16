@@ -107,3 +107,5 @@ export const moveApproverSchema = z.object({
   move_approver_name: optional(60),
   move_approver_phone: optional(40).refine((v) => v === null || PHONE.test(v), "מספר טלפון לא תקין"),
 });
+
+export const testEmailSchema = z.object({ to: z.email().max(200) });

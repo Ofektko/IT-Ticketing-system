@@ -15,6 +15,7 @@ const KIND_LABEL: Record<string, string> = {
   cancel: "ביטול (נשלח לפונה)",
   reopen: "הפונה פתח מחדש",
   email: "תקלת מייל",
+  email_sent: "מייל",
 };
 const KIND_STYLE: Record<string, string> = {
   note: "border-amber-200 bg-amber-50",
@@ -24,7 +25,7 @@ const KIND_STYLE: Record<string, string> = {
   reopen: "border-orange-200 bg-orange-50",
   email: "border-red-200 bg-red-50",
 };
-const SYSTEM_KINDS = ["status", "assign", "urgency"];
+const SYSTEM_KINDS = ["status", "assign", "urgency", "email_sent"];
 
 export default async function TicketPage({ params, searchParams }: PageProps<"/admin/tickets/[id]">) {
   const staff = await requireStaff();

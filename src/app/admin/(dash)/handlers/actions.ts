@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireStaff } from "@/lib/auth";
-import { handlerNameSchema, moveApproverSchema, teamContactSchema } from "@/lib/validation";
+import { handlerNameSchema, moveApproverSchema, teamContactSchema, testEmailSchema } from "@/lib/validation";
+import { sendMail } from "@/lib/mail";
 
 const back = (err?: string, ok?: string) =>
   redirect(`/admin/handlers${err ? `?error=${encodeURIComponent(err)}` : ok ? `?ok=${encodeURIComponent(ok)}` : ""}`);
@@ -82,4 +83,21 @@ export async function updateMoveApprover(formData: FormData) {
   if (error) return back("השמירה נכשלה");
   revalidatePath("/", "layout");
   back(undefined, "פרטי הגורם המאשר נשמרו");
+}
+
+/** Sends a one-off e-mail so a manager can check delivery end to end (spam folder included). */
+export async function sendTestEmail(formData: FormData) {
+  await requireManager();
+  const parsed = testEmailSchema.safeParse({ to: formData.get("to") });
+  if (!parsed.success) return back("כתובת מייל לא תקינה");
+
+  const res = await sendMail(
+    parsed.data.to,
+    "בדיקת שליחת מייל ממערכת הפניות",
+    `<div dir="rtl" style="font-family:Arial,sans-serif">אם הגעת לכאן – המיילים מהמערכת נשלחים תקין.</div>`,
+    "אם הגעת לכאן – המיילים מהמערכת נשלחים תקין.",
+  );
+  if (!res.ok) return back(`השליחה נכשלה: ${res.error}`);
+  if (res.skipped) return back("לא נשלח: שרת הדואר (SMTP) לא מוגדר בשרת");
+  back(undefined, `מייל בדיקה נשלח אל ${parsed.data.to}. אם לא הגיע תוך דקה – בדקו בספאם ובקידומי מכירות.`);
 }
