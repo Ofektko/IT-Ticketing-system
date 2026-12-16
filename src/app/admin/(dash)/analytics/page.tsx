@@ -23,7 +23,7 @@ type Reopen = {
   id: number; ticket_id: number; reopened_at: string; prev_status: Status; closed_at: string | null;
   closed_team: string | null; closed_handler: string | null; by_requester: boolean; reopened_by_name: string | null;
   message: string | null; after_h: number | null; category: string; category_other: string | null;
-  requester_name: string; current_status: Status; current_handler: string | null; rating: number | null;
+  requester_name: string; current_status: Status; current_handler: string | null; rating: number | null; prev_feedback: string | null;
   times_reopened: number;
 };
 
@@ -318,9 +318,12 @@ function ReopenList({ reopens, teamNames }: { reopens: Analytics["reopens"]; tea
                 </Fact>
                 <Fact k="נפתחה ע״י">{r.by_requester ? "הפונה" : `צוות (${r.reopened_by_name ?? "טכנאי"})`}</Fact>
                 <Fact k="מטפל כעת">{r.current_handler ?? <span className="text-slate-400">טרם שויך</span>}</Fact>
-                <Fact k="דירוג שניתן">{r.rating != null ? `${r.rating} ★` : <span className="text-slate-400">לא דורג</span>}</Fact>
+                <Fact k="דירוג לפני הפתיחה">{r.rating != null ? `${r.rating} ★` : <span className="text-slate-400">לא דורג</span>}</Fact>
               </dl>
 
+              {r.prev_feedback && (
+                <p className="mt-3 text-slate-600"><span className="font-semibold">משוב שנכתב לפני הפתיחה: </span>{r.prev_feedback}</p>
+              )}
               {r.message && (
                 <p className="mt-3 rounded-lg bg-white p-3 whitespace-pre-wrap ring-1 ring-orange-100">
                   <span className="font-semibold">סיבת הפתיחה מחדש: </span>{r.message}
