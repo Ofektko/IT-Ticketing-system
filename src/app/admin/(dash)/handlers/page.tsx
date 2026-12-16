@@ -14,7 +14,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/admin/h
   const supabase = await createClient();
   const [{ data: handlers }, { data: teams }] = await Promise.all([
     supabase.from("handlers").select("id, full_name, active").order("active", { ascending: false }).order("full_name"),
-    supabase.from("teams").select("slug, name, contact_red_phone, contact_voip, contact_note").order("slug"),
+    supabase.from("teams").select("slug, name, contact_civil_phone, contact_red_phone, contact_voip, contact_note").order("slug"),
   ]);
 
   return (
@@ -32,6 +32,10 @@ export default async function SettingsPage({ searchParams }: PageProps<"/admin/h
           {teams?.map((t) => (
             <form key={t.slug} action={updateTeamContact.bind(null, t.slug)} className="card space-y-3">
               <h3 className="font-semibold">צוות {t.name}</h3>
+              <div>
+                <label className="label" htmlFor={`civil-${t.slug}`}>טלפון אזרחי</label>
+                <input id={`civil-${t.slug}`} name="contact_civil_phone" defaultValue={t.contact_civil_phone ?? ""} className="field" dir="ltr" inputMode="tel" maxLength={40} />
+              </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="label" htmlFor={`red-${t.slug}`}>טלפון אדום</label>

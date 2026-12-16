@@ -87,6 +87,7 @@ const optional = (max: number) =>
   z.string().trim().max(max).transform((v) => (v === "" ? null : v));
 
 export const teamContactSchema = z.object({
+  contact_civil_phone: optional(40).refine((v) => v === null || PHONE.test(v), "מספר טלפון לא תקין"),
   contact_red_phone: optional(40).refine((v) => v === null || PHONE.test(v), "מספר טלפון אדום לא תקין"),
   contact_voip: optional(40).refine((v) => v === null || PHONE.test(v), "מספר VoIP לא תקין"),
   contact_note: optional(200),

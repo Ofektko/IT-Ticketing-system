@@ -33,10 +33,10 @@ export default async function TrackPage({ params, searchParams }: PageProps<"/t/
   // Contact details of the team currently handling the ticket (set by managers).
   const { data: team } = await db
     .from("teams")
-    .select("name, contact_red_phone, contact_voip, contact_note")
+    .select("name, contact_civil_phone, contact_red_phone, contact_voip, contact_note")
     .eq("slug", t.team)
     .maybeSingle();
-  const hasContact = !!(team?.contact_red_phone || team?.contact_voip);
+  const hasContact = !!(team?.contact_civil_phone || team?.contact_red_phone || team?.contact_voip);
 
   const { data: myFeedback } = await db
     .from("ticket_feedback")
@@ -130,6 +130,9 @@ export default async function TrackPage({ params, searchParams }: PageProps<"/t/
           </p>
           <div className="flex flex-col gap-2 rounded-xl bg-blue-50 p-4 ring-1 ring-blue-100 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
             <span className="font-semibold text-blue-900">צוות {team!.name}</span>
+            {team!.contact_civil_phone && (
+              <ContactItem label="טלפון" value={team!.contact_civil_phone} href={`tel:${team!.contact_civil_phone.replace(/[^\d+*#]/g, "")}`} />
+            )}
             {team!.contact_red_phone && <ContactItem label="טלפון אדום" value={team!.contact_red_phone} />}
             {team!.contact_voip && <ContactItem label="VoIP" value={team!.contact_voip} />}
             {team!.contact_note && <span className="text-sm text-slate-600">🕘 {team!.contact_note}</span>}
@@ -197,14 +200,18 @@ const EVENT_STYLE: Record<string, string> = {
   transfer: "bg-violet-50 ring-1 ring-violet-100",
 };
 
-// Internal numbers (dialled from the office phone), so plain text rather than tel: links.
-function ContactItem({ label, value }: { label: string; value: string }) {
-  return (
-    <span className="flex items-center gap-2 rounded-xl bg-white px-3 py-2 ring-1 ring-blue-100">
+// Red phone / VoIP are internal numbers (dialled from the office phone), so they are plain text;
+// only the civilian number gets a tap-to-call link.
+function ContactItem({ label, value, href }: { label: string; value: string; href?: string }) {
+  const inner = (
+    <>
       <span className="text-xs text-slate-500">{label}</span>
       <span className="font-semibold tracking-wide select-all" dir="ltr">{value}</span>
-    </span>
+      {href && <span className="ms-auto text-xs font-semibold text-blue-700">חיוג 📞</span>}
+    </>
   );
+  const cls = "flex items-center gap-2 rounded-xl bg-white px-3 py-2 ring-1 ring-blue-100";
+  return href ? <a href={href} className={`${cls} transition hover:ring-blue-300`}>{inner}</a> : <span className={cls}>{inner}</span>;
 }
 
 function Banner({ tone, title, children }: { tone: "green"; title: string; children: React.ReactNode }) {
