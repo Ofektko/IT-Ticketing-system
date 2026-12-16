@@ -71,6 +71,7 @@ export function TicketForm({ floors }: { floors: string[] }) {
         </div>
       )}
 
+      <Section n={1} title="פרטי הפונה" />
       <Field label="שם מלא" required name="requester_name" error={e.requester_name}>
         <input id="requester_name" name="requester_name" defaultValue={v.requester_name} className="field" autoComplete="name" required />
       </Field>
@@ -83,7 +84,8 @@ export function TicketForm({ floors }: { floors: string[] }) {
         <input id="requester_phone" name="requester_phone" defaultValue={v.requester_phone} className="field" inputMode="tel" dir="ltr" required />
       </Field>
 
-      <div className="grid gap-5 sm:grid-cols-2">
+      <Section n={2} title="מיקום" />
+      <div className="grid grid-cols-2 gap-3 sm:gap-5">
         <Field label="קומה" required name="floor" error={e.floor}>
           <select id="floor" name="floor" defaultValue={v.floor ?? ""} className="field" required>
             <option value="" disabled>בחרו קומה…</option>
@@ -97,15 +99,16 @@ export function TicketForm({ floors }: { floors: string[] }) {
         </Field>
       </div>
 
+      <Section n={3} title="הפנייה" />
       <fieldset>
         <legend className="label">
           סוג הפנייה <span className="text-red-600">*</span>
         </legend>
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid grid-cols-2 gap-2">
           {Object.entries(CATEGORIES).map(([k, label]) => (
             <label
               key={k}
-              className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm hover:bg-slate-50 has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50"
+              className="flex min-h-12 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm leading-snug transition hover:border-blue-300 hover:bg-blue-50/40 has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50 has-[:checked]:font-semibold has-[:checked]:text-blue-900 has-[:checked]:ring-2 has-[:checked]:ring-blue-100"
             >
               <input
                 type="radio"
@@ -113,7 +116,7 @@ export function TicketForm({ floors }: { floors: string[] }) {
                 value={k}
                 defaultChecked={v.category === k}
                 onChange={() => setCategory(k)}
-                className="h-4 w-4 accent-blue-600"
+                className="h-4 w-4 shrink-0 accent-blue-600"
                 required
               />
               {label}
@@ -141,7 +144,7 @@ export function TicketForm({ floors }: { floors: string[] }) {
           שם הרשת, אתרים שלא מצליחים לגשת אליהם, ההיררכיה הרצויה של היוזר וכד&apos;. נא לפרט כמה שיותר.
         </p>
         {hint && (
-          <p className="mb-2 rounded-md bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">{hint}</p>
+          <p className="mb-2 rounded-xl bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900 ring-1 ring-amber-200">{hint}</p>
         )}
         <textarea id="description" name="description" defaultValue={v.description} rows={5} maxLength={5000} className="field" required />
       </Field>
@@ -160,7 +163,7 @@ export function TicketForm({ floors }: { floors: string[] }) {
           onChange={(ev) => setFileName(ev.currentTarget.files?.[0]?.name ?? null)}
         />
         {fileName ? (
-          <div className="flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
+          <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm">
             <span>📎 {fileName}</span>
             <button
               type="button"
@@ -172,11 +175,19 @@ export function TicketForm({ floors }: { floors: string[] }) {
             >
               הסרה
             </button>
-            <span className="w-full text-xs font-semibold text-red-700">⚠️ נא לא להעלות צילומים מסווגים</span>
+            <span className="w-full text-xs font-semibold text-red-700">
+              ⚠️ נא לא להעלות צילומים מסווגים – בלי מסמכים או מידע רגיש ברקע, כולל כתובות IP או נתיבי רשת
+            </span>
           </div>
         ) : (
-          <button type="button" className="btn-secondary" onClick={() => warnRef.current?.showModal()}>
-            📎 העלאת קובץ (תמונה או PDF, עד 5MB)
+          <button
+            type="button"
+            className="flex w-full flex-col items-center gap-1 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 px-4 py-4 text-sm text-slate-600 transition hover:border-blue-400 hover:bg-blue-50/50"
+            onClick={() => warnRef.current?.showModal()}
+          >
+            <span className="text-xl">📎</span>
+            <span className="font-semibold text-slate-700">העלאת קובץ</span>
+            <span className="text-xs text-slate-500">תמונה או PDF, עד 5MB</span>
           </button>
         )}
         {e.attachment && <p className="mt-1 text-xs text-red-600">{e.attachment}</p>}
@@ -184,14 +195,15 @@ export function TicketForm({ floors }: { floors: string[] }) {
         <dialog
           ref={warnRef}
           aria-labelledby="warn-title"
-          className="m-auto w-[min(92vw,26rem)] rounded-xl p-0 shadow-xl backdrop:bg-slate-900/50"
+          className="m-auto w-[min(92vw,26rem)] rounded-3xl p-0 shadow-2xl backdrop:bg-slate-900/50 backdrop:backdrop-blur-sm"
         >
           <div className="space-y-4 p-6 text-center" dir="rtl">
             <p className="text-4xl">⚠️</p>
             <h2 id="warn-title" className="text-lg font-bold text-red-700">נא לא להעלות צילומים מסווגים</h2>
-            <p className="text-sm text-slate-600">
-              ודאו שהקובץ אינו מכיל מידע מסווג לפני ההעלאה. צילום של הודעת שגיאה בלבד – בלי מסמכים או מידע רגיש ברקע.
+            <p className="rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-800">
+              בלי מסמכים או מידע רגיש ברקע, כולל כתובות IP או נתיבי רשת
             </p>
+            <p className="text-sm text-slate-600">ודאו שהקובץ אינו מכיל מידע כזה לפני ההעלאה.</p>
             <div className="flex justify-center gap-3">
               <button
                 type="button"
@@ -216,10 +228,23 @@ export function TicketForm({ floors }: { floors: string[] }) {
         <label>Website<input name="website" tabIndex={-1} autoComplete="off" /></label>
       </div>
 
-      <button type="submit" className="btn w-full py-3 text-base" disabled={pending}>
+      <button
+        type="submit"
+        className="btn w-full bg-gradient-to-l from-blue-600 to-indigo-600 py-3.5 text-lg shadow-lg shadow-blue-600/20 hover:from-blue-700 hover:to-indigo-700"
+        disabled={pending}
+      >
         {pending ? "שולח…" : "שליחת פנייה"}
       </button>
     </form>
+  );
+}
+
+function Section({ n, title }: { n: number; title: string }) {
+  return (
+    <div className="flex items-center gap-2 border-b border-slate-100 pb-2 pt-1">
+      <span className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-600 text-xs font-bold text-white">{n}</span>
+      <h2 className="text-base font-bold text-slate-800">{title}</h2>
+    </div>
   );
 }
 

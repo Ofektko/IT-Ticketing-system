@@ -1,7 +1,9 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Segoe UI", "Assistant", "Heebo", Arial, sans-serif;
+  /* Calibri is installed on Windows/Office machines; Carlito is its metric-compatible twin on Linux.
+     Other devices (phones) fall back to their system font. */
+  --font-sans: Calibri, Carlito, "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
 }
 
 @layer base {
@@ -14,24 +16,27 @@
 
 body {
   @apply bg-slate-50 text-slate-900;
+  font-size: 1.0625rem; /* Calibri runs small; nudge the base size up */
 }
 
 /* Component classes live in the components layer so utilities (e.g. bg-red-600) can override them. */
 @layer components {
   .field {
-    @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm
-      focus:border-blue-500 focus:ring-2 focus:ring-blue-200 focus:outline-none;
+    @apply w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-[0.95rem] transition
+      placeholder:text-slate-400 hover:border-slate-300
+      focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-100 focus:outline-none;
   }
   .label {
-    @apply mb-1 block text-sm font-medium text-slate-700;
+    @apply mb-1.5 block text-sm font-semibold text-slate-700;
   }
   .btn {
-    @apply inline-flex items-center justify-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold
-      text-white shadow-sm hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60;
+    @apply inline-flex items-center justify-center rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold
+      text-white shadow-sm transition hover:bg-blue-700 active:scale-[0.98]
+      disabled:cursor-not-allowed disabled:opacity-60;
   }
   .btn-secondary {
-    @apply inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2
-      text-sm font-medium text-slate-700 hover:bg-slate-100;
+    @apply inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2
+      text-sm font-medium text-slate-700 transition hover:bg-slate-100;
   }
   .card {
     @apply rounded-xl border border-slate-200 bg-white p-5 shadow-sm;
