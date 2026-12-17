@@ -1,6 +1,7 @@
 "use server";
 
 import { detectWorkStopped } from "@/lib/critical";
+import { parseDetails } from "@/lib/details";
 import { CRITICAL_CATEGORIES } from "@/lib/constants";
 import { randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
@@ -36,8 +37,11 @@ export async function submitTicket(_prev: SubmitState, formData: FormData): Prom
   if (raw.website) return { message: "הבקשה נדחתה." };
 
   const parsed = makeTicketSchema(ORG.floors).safeParse(raw);
-  if (!parsed.success) {
-    return { errors: fieldErrors(parsed.error), values: raw, message: "נא לתקן את השדות המסומנים." };
+  // Extra fields of the chosen request type (network, site, hierarchy…), checked together with the rest.
+  const extra = parseDetails(raw.category ?? "", raw);
+  if (!parsed.success || Object.keys(extra.errors).length) {
+    const errors = { ...extra.errors, ...(parsed.success ? {} : fieldErrors(parsed.error)) };
+    return { errors, values: raw, message: "נא לתקן את השדות המסומנים." };
   }
 
   const file = formData.get("attachment");
@@ -88,6 +92,7 @@ export async function submitTicket(_prev: SubmitState, formData: FormData): Prom
     .insert({
       ...parsed.data,
       attachment_path,
+      details: extra.details,
       work_stopped: workStopped,
       // Critical = work-stopping: detected from the text, or a request type that stops work by definition.
       urgency: workStopped || CRITICAL_CATEGORIES.includes(parsed.data.category) ? "critical" : "normal",

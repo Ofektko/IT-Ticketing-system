@@ -23,9 +23,6 @@ export const CATEGORIES = {
 /** Extra guidance shown in the form when a category is selected. */
 export const CATEGORY_HINTS: Partial<Record<Category, string>> = {
   login_issue: "נא לצרף צילום של הודעת השגיאה, או להעתיק את הטקסט שלה לתיאור.",
-  web_access: "נא לרשום בתיאור את שם הרשת ואת האתרים שלא נגישים.",
-  no_network: "נא לרשום בתיאור באיזו רשת מדובר ומאיזו עמדה.",
-  new_user: "נא לפרט בתיאור את ההיררכיה הרצויה של היוזר.",
 };
 
 /** Human label for a ticket's category, including the free text of "other". */

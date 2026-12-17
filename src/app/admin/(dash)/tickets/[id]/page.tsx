@@ -1,3 +1,4 @@
+import { detailRows } from "@/lib/details";
 import { StatusSubmit } from "@/components/status-submit";
 import { formatWorkHours } from "@/lib/duration";
 import Link from "next/link";
@@ -100,6 +101,16 @@ export default async function TicketPage({ params, searchParams }: PageProps<"/a
                   <span className="rounded-xl bg-red-50 px-3 py-1.5 text-sm font-semibold text-red-800 ring-1 ring-red-200">⏰ פתוחה מעל יומיים ({formatWorkHours(t.sla_age)})</span>
                 )}
               </div>
+            )}
+            {detailRows(t.details).length > 0 && (
+              <dl className="grid gap-x-6 gap-y-2 rounded-xl bg-violet-50/60 p-4 text-sm ring-1 ring-violet-100 sm:grid-cols-2">
+                {detailRows(t.details).map(([k, val], i) => (
+                  <div key={i} className="flex gap-2">
+                    <dt className="shrink-0 text-slate-500">{k}:</dt>
+                    <dd className="font-semibold break-words">{val}</dd>
+                  </div>
+                ))}
+              </dl>
             )}
             <p className="whitespace-pre-wrap rounded-xl bg-slate-50 p-4 text-sm leading-relaxed ring-1 ring-slate-100">{t.description}</p>
             {attachmentUrl && (

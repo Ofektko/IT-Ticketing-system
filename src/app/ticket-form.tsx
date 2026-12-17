@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useRef, useState } from "react";
 import { submitTicket, type SubmitState } from "./actions";
 import { CATEGORIES, CATEGORY_HINTS, type Category } from "@/lib/constants";
+import { DETAIL_FIELDS, MAX_PCS, MULTI_PC } from "@/lib/details";
 
 const REMEMBERED = ["requester_name", "requester_email", "requester_phone", "floor", "room"];
 const STORAGE_KEY = "helpdesk:requester";
@@ -43,6 +44,7 @@ export function TicketForm({ floors, moveApprover }: { floors: string[]; moveApp
   const [fileSize, setFileSize] = useState<number | null>(null);
   const v = state.values ?? {};
   const [category, setCategory] = useState<string>(v.category ?? "");
+  const [pcCount, setPcCount] = useState<number>(Number(v.d_count) || 1);
   // Fields the user changed since the last submit: their old error is hidden.
   const [edited, setEdited] = useState<Set<string>>(new Set());
   const e = Object.fromEntries(
@@ -54,6 +56,7 @@ export function TicketForm({ floors, moveApprover }: { floors: string[]; moveApp
   if (state.values !== prevValues) {
     setPrevValues(state.values);
     setCategory(state.values?.category ?? "");
+    setPcCount(Number(state.values?.d_count) || 1);
     setMoveApproved(state.values?.move_approved === "yes");
     setEdited(new Set());
     setFileName(null);
@@ -196,10 +199,54 @@ export function TicketForm({ floors, moveApprover }: { floors: string[]; moveApp
         )}
       </fieldset>
 
+      {/* Extra fields of the chosen request type */}
+      {(DETAIL_FIELDS[category] || category === MULTI_PC) && (
+        <div className="space-y-4 rounded-2xl bg-violet-50/60 p-4 ring-1 ring-violet-100">
+          {(DETAIL_FIELDS[category] ?? []).map((f) => (
+            <Field key={`${category}-${f.key}`} label={f.label} required={!f.optional} name={`d_${f.key}`} error={e[`d_${f.key}`]}>
+              <input
+                id={`d_${f.key}`}
+                name={`d_${f.key}`}
+                defaultValue={v[`d_${f.key}`]}
+                placeholder={f.placeholder}
+                maxLength={200}
+                dir={f.ltr ? "ltr" : undefined}
+                className="field"
+                required={!f.optional}
+              />
+            </Field>
+          ))}
+          {category === MULTI_PC && (
+            <>
+              <Field label="כמה מחשבים לחבר?" required name="d_count">
+                <select
+                  id="d_count"
+                  name="d_count"
+                  value={pcCount}
+                  onChange={(ev) => setPcCount(Number(ev.target.value))}
+                  className="field sm:w-40"
+                >
+                  {Array.from({ length: MAX_PCS }, (_, i) => (
+                    <option key={i + 1} value={i + 1}>{i + 1}</option>
+                  ))}
+                </select>
+              </Field>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {Array.from({ length: pcCount }, (_, i) => {
+                  const name = `d_net_${i + 1}`;
+                  return (
+                    <Field key={name} label={pcCount > 1 ? `מחשב ${i + 1} – רשת` : "רשת"} required name={name} error={e[name]}>
+                      <input id={name} name={name} defaultValue={v[name]} placeholder="באיזו רשת?" maxLength={200} className="field" required />
+                    </Field>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
       <Field label="הסבר מפורט של הפנייה" required name="description" error={e.description}>
-        <p className="mb-2 text-xs text-slate-500">
-          שם הרשת, אתרים שלא מצליחים לגשת אליהם, ההיררכיה הרצויה של היוזר וכד&apos;. נא לפרט כמה שיותר.
-        </p>
         {hint && (
           <p className="mb-2 rounded-xl bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900 ring-1 ring-amber-200">{hint}</p>
         )}
