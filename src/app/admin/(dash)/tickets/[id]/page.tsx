@@ -231,6 +231,13 @@ export default async function TicketPage({ params, searchParams }: PageProps<"/a
                   className="field"
                   placeholder="סיבת הביטול (חובה) – תישלח לפונה במייל"
                 />
+                <div>
+                  <label className="label" htmlFor="cancel_handler">גורם מטפל <span className="text-red-600">*</span></label>
+                  <select id="cancel_handler" name="handler_id" defaultValue={t.handler_id ?? ""} className="field" required>
+                    <option value="" disabled>בחרו גורם מטפל…</option>
+                    {handlerOptions.map((x) => <option key={x.id} value={x.id}>{x.full_name}</option>)}
+                  </select>
+                </div>
                 <button className="btn w-full bg-red-600 hover:bg-red-700">ביטול הפנייה ושליחת מייל לפונה</button>
               </form>
             </details>

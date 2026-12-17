@@ -39,6 +39,11 @@ export async function updateTicket(ticketId: number, formData: FormData) {
     return back(ticketId, "לביטול פנייה יש להשתמש בטופס הביטול");
   }
 
+  // Every closed ticket must be credited to someone.
+  if (next.status === "resolved" && current.status !== "resolved" && !next.handler_id) {
+    return back(ticketId, "לא ניתן לסגור פנייה ללא גורם מטפל – יש לבחור גורם מטפל");
+  }
+
   const events: EventRow[] = [];
   if (current.status !== next.status)
     events.push({ ticket_id: ticketId, author_id: staff.id, kind: "status",
@@ -111,13 +116,24 @@ export async function cancelTicket(ticketId: number, formData: FormData) {
   const staff = await requireStaff();
   const parsed = cancelSchema.safeParse({ reason: formData.get("reason") });
   if (!parsed.success) return back(ticketId, parsed.error.issues[0].message);
+  const handlerId = Number(formData.get("handler_id")) || null;
+  if (!handlerId) return back(ticketId, "לא ניתן לסגור פנייה ללא גורם מטפל – יש לבחור גורם מטפל");
 
   const supabase = await createClient();
+  const [{ data: current }, { data: handler }] = await Promise.all([
+    supabase.from("tickets").select("handler_id").eq("id", ticketId).single(),
+    supabase.from("handlers").select("full_name, active").eq("id", handlerId).single(),
+  ]);
+  if (!handler || (!handler.active && current?.handler_id !== handlerId)) return back(ticketId, "גורם מטפל לא קיים");
   const { error } = await supabase
     .from("tickets")
-    .update({ status: "cancelled", cancel_reason: parsed.data.reason })
+    .update({ status: "cancelled", cancel_reason: parsed.data.reason, handler_id: handlerId })
     .eq("id", ticketId);
   if (error) throw error;
+  if (current?.handler_id !== handlerId)
+    await supabase.from("ticket_events").insert({
+      ticket_id: ticketId, author_id: staff.id, kind: "assign", body: `גורם מטפל: ${handler.full_name}`,
+    });
   await supabase.from("ticket_events").insert({
     ticket_id: ticketId,
     author_id: staff.id,
