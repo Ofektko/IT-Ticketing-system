@@ -26,6 +26,11 @@ export const DETAIL_FIELDS: Record<string, DetailField[]> = {
   ],
 };
 
+/** Request types whose extra fields say enough: the free-text explanation becomes optional. */
+export const hasDetails = (category: string) => Boolean(DETAIL_FIELDS[category]) || category === MULTI_PC;
+/** Stored when the explanation was left empty (the column needs text; staff see the fields above it). */
+export const NO_DESCRIPTION = "(ללא הסבר נוסף – ראו פרטי הפנייה)";
+
 /** "Connect a computer": how many, and the network of each one. */
 export const MULTI_PC = "pc_connect";
 export const MAX_PCS = 10;

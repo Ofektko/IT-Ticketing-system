@@ -1,3 +1,4 @@
+import { hasDetails, NO_DESCRIPTION } from "./details";
 import { z } from "zod";
 import { CATEGORY_KEYS, STATUS_KEYS, URGENCY_KEYS } from "./constants";
 
@@ -23,9 +24,15 @@ export function makeTicketSchema(floors: string[]) {
       room: z.string().trim().min(1, "נא למלא מספר חדר או אזור").max(100),
       category: z.enum(CATEGORY_KEYS, { error: "נא לבחור סוג פנייה" }),
       category_other: z.string().trim().max(100).optional(),
-      description: z.string().trim().min(5, "נא לפרט את הפנייה").max(5000),
+      description: z.string().trim().max(5000).default(""),
     })
     .superRefine((d, ctx) => {
+      // Types with their own fields (network, software…) don't need a free-text explanation.
+      if (!hasDetails(d.category) && d.description.length < 5) {
+        ctx.addIssue({ code: "custom", path: ["description"], message: "נא לפרט את הפנייה" });
+      } else if (d.description.length > 0 && d.description.length < 5) {
+        ctx.addIssue({ code: "custom", path: ["description"], message: "נא לפרט מעט יותר (לפחות 5 תווים)" });
+      }
       if (d.category === "other" && !d.category_other) {
         ctx.addIssue({ code: "custom", path: ["category_other"], message: "נא לפרט את סוג הפנייה" });
       }
@@ -33,6 +40,7 @@ export function makeTicketSchema(floors: string[]) {
     .transform((d) => ({
       ...d,
       category_other: d.category === "other" ? d.category_other! : null,
+      description: d.description || NO_DESCRIPTION,
     }));
 }
 

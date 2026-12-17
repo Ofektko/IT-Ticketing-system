@@ -3,7 +3,7 @@
 import { useActionState, useEffect, useRef, useState } from "react";
 import { submitTicket, type SubmitState } from "./actions";
 import { CATEGORIES, CATEGORY_HINTS, type Category } from "@/lib/constants";
-import { DETAIL_FIELDS, MAX_PCS, MULTI_PC } from "@/lib/details";
+import { DETAIL_FIELDS, MAX_PCS, MULTI_PC, hasDetails } from "@/lib/details";
 
 const REMEMBERED = ["requester_name", "requester_email", "requester_phone", "floor", "room"];
 const STORAGE_KEY = "helpdesk:requester";
@@ -273,11 +273,11 @@ export function TicketForm({ floors, moveApprover }: { floors: string[]; moveApp
         </div>
       )}
 
-      <Field label="הסבר מפורט של הפנייה" required name="description" error={e.description}>
+      <Field label={hasDetails(category) ? "הסבר מפורט של הפנייה (לא חובה)" : "הסבר מפורט של הפנייה"} required={!hasDetails(category)} name="description" error={e.description}>
         {hint && (
           <p className="mb-2 rounded-xl bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900 ring-1 ring-amber-200">{hint}</p>
         )}
-        <textarea id="description" name="description" defaultValue={v.description} rows={5} maxLength={5000} className="field" required />
+        <textarea id="description" name="description" defaultValue={v.description} rows={5} maxLength={5000} className="field" required={!hasDetails(category)} />
       </Field>
 
 
