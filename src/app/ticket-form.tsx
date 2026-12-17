@@ -45,6 +45,9 @@ export function TicketForm({ floors, moveApprover }: { floors: string[]; moveApp
   const v = state.values ?? {};
   const [category, setCategory] = useState<string>(v.category ?? "");
   const [pcCount, setPcCount] = useState<number>(Number(v.d_count) || 1);
+  // "All computers on the same network": the first computer's network fills the rest.
+  const [sameNet, setSameNet] = useState(v.d_same_net === "yes");
+  const [firstNet, setFirstNet] = useState(v.d_net_1 ?? "");
   // Fields the user changed since the last submit: their old error is hidden.
   const [edited, setEdited] = useState<Set<string>>(new Set());
   const e = Object.fromEntries(
@@ -57,6 +60,8 @@ export function TicketForm({ floors, moveApprover }: { floors: string[]; moveApp
     setPrevValues(state.values);
     setCategory(state.values?.category ?? "");
     setPcCount(Number(state.values?.d_count) || 1);
+    setSameNet(state.values?.d_same_net === "yes");
+    setFirstNet(state.values?.d_net_1 ?? "");
     setMoveApproved(state.values?.move_approved === "yes");
     setEdited(new Set());
     setFileName(null);
@@ -84,14 +89,13 @@ export function TicketForm({ floors, moveApprover }: { floors: string[]; moveApp
 
   const hint = CATEGORY_HINTS[category as Category];
 
-  /** Not approved yet: undo the selection as if nothing was chosen, and go back to the top. */
+  /** Not approved yet: undo the selection as if nothing was chosen (the page stays where it is). */
   function notYet() {
     moveRef.current?.close();
     const radio = formRef.current?.querySelector<HTMLInputElement>('input[name="category"][value="workstation_move"]');
     if (radio) radio.checked = false;
     setCategory("");
     setMoveApproved(false);
-    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   return (
@@ -214,6 +218,9 @@ export function TicketForm({ floors, moveApprover }: { floors: string[]; moveApp
                 className="field"
                 required={!f.optional}
               />
+              {f.note && (
+                <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900 ring-1 ring-amber-200">{f.note}</p>
+              )}
             </Field>
           ))}
           {category === MULTI_PC && (
@@ -231,12 +238,32 @@ export function TicketForm({ floors, moveApprover }: { floors: string[]; moveApp
                   ))}
                 </select>
               </Field>
+              {pcCount > 1 && (
+                <label className="flex w-fit cursor-pointer items-center gap-2 text-sm font-medium">
+                  <input
+                    type="checkbox"
+                    name="d_same_net"
+                    value="yes"
+                    checked={sameNet}
+                    onChange={(ev) => setSameNet(ev.target.checked)}
+                    className="h-4 w-4 accent-violet-600"
+                  />
+                  כל המחשבים באותה רשת
+                </label>
+              )}
               <div className="grid gap-3 sm:grid-cols-2">
                 {Array.from({ length: pcCount }, (_, i) => {
                   const name = `d_net_${i + 1}`;
+                  const copy = sameNet && pcCount > 1 && i > 0;
                   return (
-                    <Field key={name} label={pcCount > 1 ? `מחשב ${i + 1} – רשת` : "רשת"} required name={name} error={e[name]}>
-                      <input id={name} name={name} defaultValue={v[name]} placeholder="באיזו רשת?" maxLength={200} className="field" required />
+                    <Field key={name} label={pcCount > 1 ? `מחשב ${i + 1} – רשת` : "רשת"} required name={name} error={copy ? undefined : e[name]}>
+                      {i === 0 ? (
+                        <input id={name} name={name} value={firstNet} onChange={(ev) => setFirstNet(ev.target.value)} placeholder="באיזו רשת?" maxLength={200} className="field" required />
+                      ) : copy ? (
+                        <input id={name} name={name} value={firstNet} readOnly tabIndex={-1} className="field bg-slate-50 text-slate-500" />
+                      ) : (
+                        <input id={name} name={name} defaultValue={v[name]} placeholder="באיזו רשת?" maxLength={200} className="field" required />
+                      )}
                     </Field>
                   );
                 })}

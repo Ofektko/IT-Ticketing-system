@@ -1,22 +1,23 @@
 // Extra, request-type-specific fields of the request form (stored in tickets.details).
 // Shared by the form (what to show), the server action (what to require) and the staff pages (labels).
 
-export type DetailField = { key: string; label: string; placeholder?: string; optional?: boolean; ltr?: boolean };
+export type DetailField = { key: string; label: string; placeholder?: string; optional?: boolean; ltr?: boolean; note?: string };
 
 const network: DetailField = { key: "network", label: "רשת", placeholder: "באיזו רשת מדובר?" };
 
 export const DETAIL_FIELDS: Record<string, DetailField[]> = {
   login_issue: [network],
   no_network: [network],
-  web_access: [network, { key: "site", label: "שם האתר או כתובתו", placeholder: "לאיזה אתר לא מצליחים להיכנס?" }],
-  software_install: [
-    network,
-    { key: "software", label: "שם התוכנה" },
-    { key: "site", label: "אתר / קישור להורדה", placeholder: "אם ידוע", optional: true },
-  ],
+  web_access: [network, { key: "site", label: "שם האתר", placeholder: "לאיזה אתר לא מצליחים להיכנס?" }],
+  software_install: [network, { key: "software", label: "שם התוכנה" }],
   new_user: [
     network,
-    { key: "hierarchy", label: "היררכיה רצויה", placeholder: "לדוגמה: יחידה / ענף / מדור / צוות / תפקיד" },
+    {
+      key: "hierarchy",
+      label: "היררכיה רצויה",
+      placeholder: "לדוגמה: יחידה / ענף / מדור / צוות / תפקיד",
+      note: "📞 תעודת זהות או מספר אישי – אין לרשום בטופס. יש ליצור קשר טלפונית על מנת להעביר את הפרטים האישיים.",
+    },
   ],
   local_admin: [
     network,
@@ -54,7 +55,8 @@ export function parseDetails(category: string, raw: Record<string, string>) {
   }
   if (category === MULTI_PC) {
     const n = Math.min(MAX_PCS, Math.max(1, Number(raw.d_count) || 1));
-    const nets = Array.from({ length: n }, (_, i) => val(`net_${i + 1}`));
+    const same = n > 1 && raw.d_same_net === "yes";
+    const nets = Array.from({ length: n }, (_, i) => val(`net_${same ? 1 : i + 1}`));
     nets.forEach((v, i) => {
       if (!v) errors[`d_net_${i + 1}`] = "נא למלא רשת";
     });
