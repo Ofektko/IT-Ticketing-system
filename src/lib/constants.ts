@@ -104,7 +104,7 @@ export const ATTACHMENT_TYPES = ["image/png", "image/jpeg", "image/webp", "image
 
 // Per public IP. In an office all users often share ONE public IP (NAT),
 // so keep this generous. Override with RATE_LIMIT_MAX.
-export const RATE_LIMIT = { max: Number(process.env.RATE_LIMIT_MAX) || 60, windowMinutes: 10 };
+export const RATE_LIMIT = { max: Number(process.env.RATE_LIMIT_MAX) || 30, windowMinutes: 10 };
 
 export function formatDate(iso: string | null) {
   if (!iso) return "—";
