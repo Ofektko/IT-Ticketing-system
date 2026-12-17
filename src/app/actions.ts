@@ -1,5 +1,6 @@
 "use server";
 
+import { CRITICAL_CATEGORIES } from "@/lib/constants";
 import { randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
@@ -81,7 +82,12 @@ export async function submitTicket(_prev: SubmitState, formData: FormData): Prom
   // The team is chosen by a database trigger from the request type (category_routing).
   const { data: ticket, error } = await db
     .from("tickets")
-    .insert({ ...parsed.data, attachment_path })
+    .insert({
+      ...parsed.data,
+      attachment_path,
+      // Critical = work-stopping: the requester says they can't work, or they can't log in at all.
+      urgency: parsed.data.work_stopped || CRITICAL_CATEGORIES.includes(parsed.data.category) ? "critical" : "normal",
+    })
     .select("id, tracking_token")
     .single();
 

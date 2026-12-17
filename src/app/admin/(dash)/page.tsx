@@ -2,6 +2,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { requireStaff } from "@/lib/auth";
 import { ORG } from "@/lib/org";
+import { formatWorkHours } from "@/lib/duration";
 import {
   CATEGORIES, categoryLabel, STATUSES, STATUS_BAR, STATUS_STYLE, URGENCY_SHORT, URGENCY_STYLE, OPEN_STATUSES, formatDate,
   type Status, type Urgency,
@@ -13,9 +14,17 @@ const PAGE_SIZE = 50;
 const NOTE_KINDS = ["note", "reply", "transfer", "cancel", "reopen"];
 
 type Stats = {
-  open: number; new: number; critical_open: number; today: number;
-  resolved_7d: number; avg_resolve_hours: number | null;
+  open: number; new: number; critical_open: number; overdue: number; today: number;
+  resolved: number; avg_resolve_hours: number | null;
 };
+
+/** Start of today in Israel, as an ISO timestamp. */
+function startOfTodayIL() {
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem" }).format(new Date());
+  const offset = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Jerusalem", timeZoneName: "longOffset" })
+    .formatToParts(new Date()).find((x) => x.type === "timeZoneName")?.value.replace("GMT", "") || "+02:00";
+  return new Date(`${day}T00:00:00${offset}`).toISOString();
+}
 
 export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
   const staff = await requireStaff();
@@ -35,19 +44,25 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
   const category = one("category");
   const floor = one("floor");
   const assignee = one("assignee");
+  const flag = ["critical", "overdue"].includes(one("flag")) ? one("flag") : "";
+  const created = one("created") === "today" ? "today" : "";
   const q = one("q").replace(/[%,()*\\]/g, " ").trim().slice(0, 80);
   const page = Math.max(1, Number(one("page")) || 1);
 
   let query = supabase
     .from("tickets")
     .select(
-      "id, requester_name, requester_phone, floor, room, category, category_other, description, urgency, status, team, created_at, updated_at, handler:handlers!tickets_handler_id_fkey(full_name)",
+      "id, requester_name, requester_phone, floor, room, category, category_other, description, urgency, status, team, created_at, updated_at, work_stopped, overdue, sla_age, handler:handlers!tickets_handler_id_fkey(full_name)",
       { count: "exact" },
     );
 
   if (team !== "all") query = query.eq("team", team);
   if (status === "open") query = query.in("status", OPEN_STATUSES);
+  else if (status === "closed") query = query.in("status", ["resolved", "cancelled"]);
   else if (status in STATUSES) query = query.eq("status", status);
+  if (flag === "critical") query = query.eq("urgency", "critical");
+  if (flag === "overdue") query = query.eq("overdue", true);
+  if (created === "today") query = query.gte("created_at", startOfTodayIL());
   if (category in CATEGORIES) query = query.eq("category", category);
   if (ORG.floors.includes(floor)) query = query.eq("floor", floor);
   if (assignee === "none") query = query.is("handler_id", null);
@@ -60,6 +75,8 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
         );
   }
   if (status === "open") query = query.order("urgency", { ascending: false });
+  // closed lists = history: most recently closed first
+  if (["resolved", "cancelled", "closed"].includes(status)) query = query.order("closed_at", { ascending: false, nullsFirst: false });
   query = query
     .order("created_at", { ascending: false })
     .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
@@ -89,10 +106,19 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
 
   const totalPages = Math.max(1, Math.ceil((count ?? 0) / PAGE_SIZE));
   const href = (over: Record<string, string>) =>
-    `/admin?${new URLSearchParams({ team, status, category, floor, assignee, q, page: "1", ...over })}`;
+    `/admin?${new URLSearchParams({ team, status, category, floor, assignee, q, flag, created, page: "1", ...over })}`;
+  /** A tile = a preset of the list filters; clicking the active tile again shows all open tickets. */
+  const tile = (preset: Record<string, string>) => {
+    const full = { status: "open", flag: "", created: "", ...preset };
+    const on = full.status === status && full.flag === flag && full.created === created && !category && !floor && !assignee && !q;
+    return { on, href: on && preset.status !== "open" ? href({ status: "open", flag: "", created: "" }) : `/admin?${new URLSearchParams({ team, ...full })}#list` };
+  };
 
   const heading =
-    (status === "open" ? "פניות פתוחות" : status in STATUSES ? `פניות – ${STATUSES[status as Status]}` : "כל הפניות") +
+    (flag === "critical" ? "פניות קריטיות – " : flag === "overdue" ? "פתוחות מעל יומיים – " : "") +
+    (created === "today" ? "נפתחו היום" :
+      status === "open" ? "פניות פתוחות" : status === "closed" ? "פניות שנסגרו" :
+      status in STATUSES ? `פניות – ${STATUSES[status as Status]}` : "כל הפניות") +
     (team === "all" ? " – כל הצוותים" : ` צוות ${teamNames[team] ?? team}`);
 
   return (
@@ -111,22 +137,27 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
       </nav>
 
       {stats && (
-        <section className={`grid grid-cols-2 gap-3 md:grid-cols-4 ${isManager ? "xl:grid-cols-7" : "xl:grid-cols-6"}`}>
-          <Stat label="פניות פתוחות" value={stats.open} />
-          <Stat label="חדשות (לא טופלו)" value={stats.new} highlight={stats.new > 0} />
-          <Stat label="קריטיות פתוחות" value={stats.critical_open} danger={stats.critical_open > 0} />
-          <Stat label="נפתחו היום" value={stats.today} />
-          <Stat label="טופלו ב-7 ימים" value={stats.resolved_7d} />
-          <Stat label="זמן טיפול ממוצע (30 י')" value={stats.avg_resolve_hours != null ? `${stats.avg_resolve_hours} ש'` : "—"} />
+        <section className={`grid grid-cols-2 gap-3 md:grid-cols-3 ${isManager ? "xl:grid-cols-8" : "xl:grid-cols-6"}`}>
+          <Stat label="פניות פתוחות" value={stats.open} {...tile({})} />
+          <Stat label="חדשות (לא טופלו)" value={stats.new} highlight={stats.new > 0} {...tile({ status: "new" })} />
+          <Stat label="קריטיות פתוחות" value={stats.critical_open} danger={stats.critical_open > 0} {...tile({ flag: "critical" })} />
+          <Stat label="פתוחות מעל יומיים" sub="2 ימי עבודה" value={stats.overdue} danger={stats.overdue > 0} {...tile({ flag: "overdue" })} />
+          <Stat label="נפתחו היום" value={stats.today} {...tile({ status: "all", created: "today" })} />
+          <Stat label="טופלו" sub="היסטוריה – מהאחרונה" value={stats.resolved} {...tile({ status: "resolved" })} />
           {isManager && (
-            <Stat label={`דירוג ממוצע (30 י', ${fb?.count ?? 0} דירוגים) · מנהלים`} value={fb?.avg_rating != null ? `${fb.avg_rating} ★` : "—"} />
+            <>
+              <Stat label="זמן טיפול ממוצע · מנהלים" sub="שעות עבודה, 30 י'" value={formatWorkHours(stats.avg_resolve_hours)} href="/admin/analytics?view=handling#drill" />
+              <Stat label={`דירוג ממוצע · מנהלים`} sub={`30 י', ${fb?.count ?? 0} דירוגים`} value={fb?.avg_rating != null ? `${fb.avg_rating} ★` : "—"} href="/admin/analytics#feedback" />
+            </>
           )}
         </section>
       )}
 
       <form className="card flex flex-wrap items-end gap-3" method="get">
         <input type="hidden" name="team" value={team} />
-        <Filter label="סטטוס" name="status" value={status} options={{ open: "פתוחות", all: "הכל", ...STATUSES }} />
+        <input type="hidden" name="flag" value={flag} />
+        <input type="hidden" name="created" value={created} />
+        <Filter label="סטטוס" name="status" value={status} options={{ open: "פתוחות", all: "הכל", closed: "סגורות (טופלו + בוטלו)", ...STATUSES }} />
         <Filter label="נושא הפנייה" name="category" value={category} options={{ "": "הכל", ...CATEGORIES }} />
         <Filter label="קומה" name="floor" value={floor}
           options={{ "": "הכל", ...Object.fromEntries(ORG.floors.map((f) => [f, f])) }} />
@@ -139,27 +170,35 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
         <a href="/admin/export" className="btn-secondary">ייצוא ל-Excel</a>
       </form>
 
-      <h1 className="text-xl font-bold">
-        {heading} <span className="text-base font-normal text-slate-500">({count ?? 0})</span>
-      </h1>
+      <div id="list" className="flex scroll-mt-24 flex-wrap items-center gap-3">
+        <h1 className="text-xl font-bold">
+          {heading} <span className="text-base font-normal text-slate-500">({count ?? 0})</span>
+        </h1>
+        {(flag || created) && (
+          <Link href={href({ flag: "", created: "", status: "open" })} className="rounded-full bg-slate-100 px-3 py-1 text-sm font-semibold text-slate-700 hover:bg-slate-200">✕ ניקוי</Link>
+        )}
+        <span className="ms-auto flex items-center gap-1.5 text-xs text-slate-500">
+          <span className="inline-block h-3 w-3 rounded-sm bg-red-100 ring-1 ring-red-300" /> קריטית / פתוחה מעל יומיים
+        </span>
+      </div>
 
       <div className="card overflow-x-auto p-0">
         <table className="w-full text-sm">
           <thead className="border-b border-slate-200 bg-slate-50/80 text-right text-xs whitespace-nowrap text-slate-500">
             <tr>
-              <Th>תאריך עדכון אחרון</Th>
-              <Th>סטטוס</Th>
-              <Th>תאריך פתיחה</Th>
-              <Th>חדר או אזור</Th>
-              <Th>קומה</Th>
-              <Th>טלפון</Th>
-              <Th>שם מלא</Th>
-              <Th>תיאור</Th>
-              <Th>נושא הפנייה</Th>
               <Th>מזהה פנייה</Th>
-              <Th>הערות</Th>
-              <Th>צוות מטפל</Th>
+              <Th>סטטוס</Th>
+              <Th>שם מלא</Th>
+              <Th>נושא הפנייה</Th>
+              <Th>תיאור</Th>
+              <Th>טלפון</Th>
+              <Th>קומה</Th>
+              <Th>חדר או אזור</Th>
               <Th>גורם מטפל</Th>
+              <Th>צוות מטפל</Th>
+              <Th>הערות</Th>
+              <Th>תאריך פתיחה</Th>
+              <Th>תאריך עדכון אחרון</Th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -168,38 +207,49 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
               const urgency = t.urgency as Urgency;
               const link = `/admin/tickets/${t.id}`;
               const note = latestNote.get(t.id);
+              const isOpen = OPEN_STATUSES.includes(t.status as Status);
+              const red = isOpen && (urgency === "critical" || !!t.overdue);
               return (
-                <tr key={t.id} className="align-top transition hover:bg-blue-50/40">
-                  <Td nowrap muted><span className={`me-2 inline-block h-2 w-2 rounded-full ${STATUS_BAR[t.status as Status]}`} />{formatDate(t.updated_at)}</Td>
+                <tr
+                  key={t.id}
+                  className={`align-top transition ${red ? "bg-red-50 shadow-[inset_-4px_0_0_var(--color-red-500)] hover:bg-red-100" : "hover:bg-violet-50/40"}`}
+                >
+                  <Td nowrap>
+                    <span className={`me-2 inline-block h-2 w-2 rounded-full ${STATUS_BAR[t.status as Status]}`} />
+                    <Link href={link} className="font-mono font-semibold text-blue-700 hover:underline">{t.id}</Link>
+                  </Td>
                   <Td nowrap>
                     <span className={`badge ${STATUS_STYLE[t.status as Status]}`}>{STATUSES[t.status as Status]}</span>
                     {(urgency === "high" || urgency === "critical") && (
-                      <span className={`badge ms-1 ${URGENCY_STYLE[urgency]}`}>{URGENCY_SHORT[urgency]}</span>
+                      <span className={`badge ms-1 ${URGENCY_STYLE[urgency]}`} title={t.work_stopped ? "הפונה דיווח שהתקלה משביתה" : undefined}>
+                        {urgency === "critical" && t.work_stopped ? "🚨 משביתה" : URGENCY_SHORT[urgency]}
+                      </span>
+                    )}
+                    {t.overdue && (
+                      <span className="badge ms-1 bg-red-100 text-red-800" title={`פתוחה ${formatWorkHours(t.sla_age)}`}>⏰ מעל יומיים</span>
                     )}
                   </Td>
-                  <Td nowrap muted>{formatDate(t.created_at)}</Td>
-                  <Td>{t.room}</Td>
-                  <Td nowrap>{t.floor}</Td>
-                  <Td nowrap><span dir="ltr">{t.requester_phone}</span></Td>
                   <Td nowrap>{t.requester_name}</Td>
-                  <Td>
-                    <Link href={link} className="line-clamp-2 max-w-xs hover:underline" title={t.description}>
-                      {t.description}
-                    </Link>
-                  </Td>
                   <Td>
                     <Link href={link} className="font-medium text-blue-700 hover:underline">
                       {categoryLabel(t.category, t.category_other)}
                     </Link>
                   </Td>
-                  <Td nowrap>
-                    <Link href={link} className="font-mono font-semibold text-blue-700 hover:underline">{t.id}</Link>
+                  <Td>
+                    <Link href={link} className="line-clamp-2 max-w-xs hover:underline" title={t.description}>
+                      {t.description}
+                    </Link>
                   </Td>
+                  <Td nowrap><span dir="ltr">{t.requester_phone}</span></Td>
+                  <Td nowrap>{t.floor}</Td>
+                  <Td>{t.room}</Td>
+                  <Td nowrap>{tech?.full_name ?? <Dash />}</Td>
+                  <Td nowrap>{teamNames[t.team] ?? t.team}</Td>
                   <Td>
                     {note ? <span className="line-clamp-2 max-w-xs text-slate-600" title={note}>{note}</span> : <Dash />}
                   </Td>
-                  <Td nowrap>{teamNames[t.team] ?? t.team}</Td>
-                  <Td nowrap>{tech?.full_name ?? <Dash />}</Td>
+                  <Td nowrap muted>{formatDate(t.created_at)}</Td>
+                  <Td nowrap muted>{formatDate(t.updated_at)}</Td>
                 </tr>
               );
             })}
@@ -227,13 +277,23 @@ const Td = ({ children, nowrap, muted }: { children: React.ReactNode; nowrap?: b
 );
 const Dash = () => <span className="text-slate-400">—</span>;
 
-function Stat({ label, value, highlight, danger }: { label: string; value: number | string; highlight?: boolean; danger?: boolean }) {
-  return (
-    <div className={`card relative overflow-hidden p-4 ${danger ? "border-red-200 bg-red-50" : highlight ? "border-blue-200 bg-blue-50" : ""}`}>
+function Stat({ label, sub, value, highlight, danger, href, on }: {
+  label: string; sub?: string; value: number | string; highlight?: boolean; danger?: boolean; href?: string; on?: boolean;
+}) {
+  const body = (
+    <>
       <span className={`absolute inset-y-0 right-0 w-1 ${danger ? "bg-red-500" : highlight ? "bg-blue-500" : "bg-slate-200"}`} />
       <p className="text-xs font-medium text-slate-500">{label}</p>
       <p className={`mt-1 text-3xl font-bold ${danger ? "text-red-700" : highlight ? "text-blue-700" : "text-slate-800"}`}>{value}</p>
-    </div>
+      {sub && <p className="mt-0.5 text-xs text-slate-400">{sub}</p>}
+      {href && <span className={`absolute top-3 left-3 text-xs ${on ? "text-violet-600" : "text-slate-300 group-hover:text-violet-500"}`}>{on ? "●" : "↙"}</span>}
+    </>
+  );
+  const cls = `card group relative block overflow-hidden p-4 ${danger ? "border-red-200 bg-red-50" : highlight ? "border-blue-200 bg-blue-50" : ""} ${on ? "ring-2 ring-violet-500" : ""}`;
+  return href ? (
+    <Link href={href} className={`${cls} transition hover:-translate-y-0.5 hover:shadow-md hover:ring-2 hover:ring-violet-300`}>{body}</Link>
+  ) : (
+    <div className={cls}>{body}</div>
   );
 }
 

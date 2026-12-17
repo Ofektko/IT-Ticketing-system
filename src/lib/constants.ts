@@ -49,7 +49,7 @@ export const URGENCY_SHORT: Record<Urgency, string> = {
 export const STATUSES = {
   new: "חדשה",
   in_progress: "בטיפול",
-  waiting: "ממתינה למשתמש",
+  waiting: "ממתינה לתגובת לקוח",
   resolved: "טופלה",
   cancelled: "בוטלה",
 } as const;
@@ -61,6 +61,9 @@ export type Status = keyof typeof STATUSES;
 export const CATEGORY_KEYS = Object.keys(CATEGORIES) as [Category, ...Category[]];
 export const URGENCY_KEYS = Object.keys(URGENCIES) as [Urgency, ...Urgency[]];
 export const STATUS_KEYS = Object.keys(STATUSES) as [Status, ...Status[]];
+/** Request types that stop work by definition (can't log in at all) – opened as critical. */
+export const CRITICAL_CATEGORIES: string[] = ["login_issue"];
+
 export const OPEN_STATUSES: Status[] = ["new", "in_progress", "waiting"];
 /** Statuses a technician can pick directly (cancelling has its own form with a mandatory reason). */
 export const SETTABLE_STATUSES: Status[] = ["new", "in_progress", "waiting", "resolved"];

@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireStaff } from "@/lib/auth";
 import { categoryLabel, formatDate, STATUSES, STATUS_STYLE, type Status } from "@/lib/constants";
-import { formatDay, formatHours, todayIL } from "@/lib/duration";
+import { formatDay, formatHours, formatWorkHours, todayIL } from "@/lib/duration";
 
 export const metadata = { title: "ניתוח נתונים" };
 
@@ -55,12 +55,12 @@ function drillTitle(view: View, a: Analytics, x: { handler?: string; category?: 
     case "handling":
       return {
         title: "זמן טיפול – הפניות בחישוב",
-        how: `ממוצע ${formatHours(a.handling.avg)} · חציון ${formatHours(a.handling.median)} · מחושב על ${a.handling.n} פניות שטופלו, מהרגע שנלקחו לטיפול ועד הסגירה. ממוין מהארוכה לקצרה.`,
+        how: `ממוצע ${formatWorkHours(a.handling.avg)} · חציון ${formatWorkHours(a.handling.median)} · מחושב על ${a.handling.n} פניות שטופלו, מהרגע שנלקחו לטיפול ועד הסגירה. ממוין מהארוכה לקצרה.`,
       };
     case "total":
       return {
         title: "זמן כולל – הפניות בחישוב",
-        how: `ממוצע ${formatHours(a.total.avg)} · חציון ${formatHours(a.total.median)} · מחושב על ${a.total.n} פניות שטופלו, מהפתיחה ועד הסגירה. ממוין מהארוכה לקצרה.`,
+        how: `ממוצע ${formatWorkHours(a.total.avg)} · חציון ${formatWorkHours(a.total.median)} · מחושב על ${a.total.n} פניות שטופלו, מהפתיחה ועד הסגירה. ממוין מהארוכה לקצרה.`,
       };
     case "handler":
       return { title: `פניות שסגר/ה ${x.handler ?? "הגורם המטפל"}`, how: "פניות שנסגרו בטווח כשהוא/היא הגורם המטפל (טופלו + בוטלו)." };
@@ -182,15 +182,15 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/admin/
             <Tile label="בוטלו" value={a.cancelled.toLocaleString("he-IL")} href={drill("cancelled")} active={isOn("cancelled")} />
             <Tile
               label="זמן טיפול ממוצע"
-              value={formatHours(a.handling.avg)}
-              sub={`חציון ${formatHours(a.handling.median)} · מלקיחה לטיפול עד סגירה`}
+              value={formatWorkHours(a.handling.avg)}
+              sub={`חציון ${formatWorkHours(a.handling.median)} · שעות עבודה, מלקיחה לטיפול עד סגירה`}
               href={drill("handling")}
               active={isOn("handling")}
             />
             <Tile
               label="זמן כולל ממוצע"
-              value={formatHours(a.total.avg)}
-              sub={`חציון ${formatHours(a.total.median)} · מפתיחה עד סגירה`}
+              value={formatWorkHours(a.total.avg)}
+              sub={`חציון ${formatWorkHours(a.total.median)} · שעות עבודה, מפתיחה עד סגירה`}
               href={drill("total")}
               active={isOn("total")}
             />
@@ -269,7 +269,7 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/admin/
                       </span>
                       <span className="flex-1 font-semibold">{h.full_name}</span>
                       <span className="text-sm text-slate-600">{h.resolved} פניות</span>
-                      <span className="min-w-20 text-left font-bold">{formatHours(h.avg_handling)}</span>
+                      <span className="min-w-20 text-left font-bold">{formatWorkHours(h.avg_handling)}</span>
                     </Link>
                     </li>
                   ))}
@@ -331,8 +331,8 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/admin/
                       </td>
                       <td className="px-4 py-2.5 text-slate-600">{h.cancelled}</td>
                       <td className={`px-4 py-2.5 ${h.reopened ? "font-bold text-orange-700" : "text-slate-400"}`}>{h.reopened}</td>
-                      <td className="px-4 py-2.5 font-semibold whitespace-nowrap">{formatHours(h.avg_handling)}</td>
-                      <td className="px-4 py-2.5 whitespace-nowrap text-slate-600">{formatHours(h.median_handling)}</td>
+                      <td className="px-4 py-2.5 font-semibold whitespace-nowrap">{formatWorkHours(h.avg_handling)}</td>
+                      <td className="px-4 py-2.5 whitespace-nowrap text-slate-600">{formatWorkHours(h.median_handling)}</td>
                       <td className="px-4 py-2.5 whitespace-nowrap">
                         {h.avg_rating != null ? `${Number(h.avg_rating).toFixed(1)} ★` : "—"}
                         {h.ratings > 0 && <span className="ms-1 text-xs text-slate-400">({h.ratings})</span>}
@@ -356,6 +356,8 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/admin/
           <ReopenList reopens={a.reopens} teamNames={Object.fromEntries((teams ?? []).map((t) => [t.slug, t.name]))} />
 
           <p className="text-xs text-slate-500">
+            <b>כל הזמנים מחושבים לפי SLA:</b> רק שעות עבודה (א׳–ה׳, 9:00–17:00), בלי שישי-שבת, ובלי הזמן שבו הפנייה
+            הייתה בסטטוס &quot;ממתינה לתגובת לקוח&quot;. יום עבודה = 8 שעות. חגים לא מנוכים.
             זמן טיפול = מהרגע שהפנייה נלקחה לטיפול (יצאה מ&quot;חדשה&quot; או שויך גורם מטפל) ועד הסגירה.
             ממוצעי הזמנים מחושבים על פניות שטופלו בלבד; פניות שבוטלו נספרות בנפרד.
             החציון = הזמן שחצי מהפניות טופלו מהר ממנו – לא מושפע מפנייה חריגה אחת.
@@ -436,8 +438,8 @@ function Drill({ view, data, title, closeHref, teamNames }: {
                   <td className="px-4 py-2"><span className={`badge ${STATUS_STYLE[r.status]}`}>{STATUSES[r.status]}</span></td>
                   <td className="px-4 py-2 whitespace-nowrap text-slate-600">{formatDate(r.created_at)}</td>
                   {closedView && <td className="px-4 py-2 whitespace-nowrap text-slate-600">{formatDate(r.closed_at)}</td>}
-                  {closedView && <td className={`px-4 py-2 whitespace-nowrap ${view === "handling" ? "font-bold" : ""}`}>{r.status === "resolved" ? formatHours(r.handling_h) : "—"}</td>}
-                  {closedView && <td className={`px-4 py-2 whitespace-nowrap ${view === "total" ? "font-bold" : ""}`}>{r.status === "resolved" ? formatHours(r.total_h) : "—"}</td>}
+                  {closedView && <td className={`px-4 py-2 whitespace-nowrap ${view === "handling" ? "font-bold" : ""}`}>{r.status === "resolved" ? formatWorkHours(r.handling_h) : "—"}</td>}
+                  {closedView && <td className={`px-4 py-2 whitespace-nowrap ${view === "total" ? "font-bold" : ""}`}>{r.status === "resolved" ? formatWorkHours(r.total_h) : "—"}</td>}
                   {closedView && <td className="px-4 py-2 whitespace-nowrap">{r.rating ? `${r.rating} ★` : <span className="text-slate-400">—</span>}</td>}
                   {(view === "cancelled" || view === "handler" || view === "unassigned") && (
                     <td className="min-w-48 px-4 py-2 text-slate-600">{r.cancel_reason ?? ""}</td>

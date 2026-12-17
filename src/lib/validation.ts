@@ -24,6 +24,7 @@ export function makeTicketSchema(floors: string[]) {
       category: z.enum(CATEGORY_KEYS, { error: "נא לבחור סוג פנייה" }),
       category_other: z.string().trim().max(100).optional(),
       description: z.string().trim().min(5, "נא לפרט את הפנייה").max(5000),
+      work_stopped: z.literal("yes").optional(),
     })
     .superRefine((d, ctx) => {
       if (d.category === "other" && !d.category_other) {
@@ -33,6 +34,7 @@ export function makeTicketSchema(floors: string[]) {
     .transform((d) => ({
       ...d,
       category_other: d.category === "other" ? d.category_other! : null,
+      work_stopped: d.work_stopped === "yes",
     }));
 }
 

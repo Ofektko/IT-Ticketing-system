@@ -1,4 +1,5 @@
 import { StatusSubmit } from "@/components/status-submit";
+import { formatWorkHours } from "@/lib/duration";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -36,7 +37,7 @@ export default async function TicketPage({ params, searchParams }: PageProps<"/a
 
   const supabase = await createClient();
   const [{ data: t }, { data: events }, { data: handlers }, { data: teams }] = await Promise.all([
-    supabase.from("tickets").select("*").eq("id", id).maybeSingle(),
+    supabase.from("tickets").select("*, overdue, sla_age").eq("id", id).maybeSingle(),
     supabase
       .from("ticket_events")
       .select("id, kind, body, is_public, created_at, technicians(full_name)")
@@ -90,6 +91,16 @@ export default async function TicketPage({ params, searchParams }: PageProps<"/a
                 <span className={`badge px-3 py-1 text-sm ${STATUS_STYLE[status]}`}>{STATUSES[status]}</span>
               </div>
             </div>
+            {(t.work_stopped || t.overdue) && (
+              <div className="flex flex-wrap gap-2">
+                {t.work_stopped && (
+                  <span className="rounded-xl bg-red-50 px-3 py-1.5 text-sm font-semibold text-red-800 ring-1 ring-red-200">🚨 הפונה דיווח שהתקלה משביתה – לא יכול/ה לעבוד</span>
+                )}
+                {t.overdue && (
+                  <span className="rounded-xl bg-red-50 px-3 py-1.5 text-sm font-semibold text-red-800 ring-1 ring-red-200">⏰ פתוחה מעל יומיים ({formatWorkHours(t.sla_age)})</span>
+                )}
+              </div>
+            )}
             <p className="whitespace-pre-wrap rounded-xl bg-slate-50 p-4 text-sm leading-relaxed ring-1 ring-slate-100">{t.description}</p>
             {attachmentUrl && (
               <a href={attachmentUrl} target="_blank" rel="noopener noreferrer" className="btn-secondary">

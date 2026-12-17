@@ -204,6 +204,17 @@ export function TicketForm({ floors, moveApprover }: { floors: string[]; moveApp
         <textarea id="description" name="description" defaultValue={v.description} rows={5} maxLength={5000} className="field" required />
       </Field>
 
+      <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-slate-200 bg-surface p-4 transition hover:border-red-300 has-[:checked]:border-red-400 has-[:checked]:bg-red-50 has-[:checked]:ring-2 has-[:checked]:ring-red-200">
+        <input type="checkbox" name="work_stopped" value="yes" defaultChecked={v.work_stopped === "yes"} className="mt-1 h-5 w-5 shrink-0 accent-red-600" />
+        <span>
+          <span className="block font-semibold">🚨 התקלה משביתה אותי – אני לא יכול/ה לעבוד בכלל</span>
+          <span className="mt-0.5 block text-xs leading-relaxed text-slate-500">
+            למשל: אין רשת, לא מצליח/ה להתחבר, המחשב לא עולה. תקלה שרק מפריעה (מדפסת, מייל) – לא לסמן,
+            אלא אם זה הכלי העיקרי בעבודה שלך. פנייה משביתה מטופלת בעדיפות ראשונה.
+          </span>
+        </span>
+      </label>
+
       <div>
         <span className="label">
           {category === "workstation_move" ? (
