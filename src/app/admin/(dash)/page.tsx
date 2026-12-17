@@ -221,7 +221,7 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
                   <Td nowrap>
                     <span className={`badge ${STATUS_STYLE[t.status as Status]}`}>{STATUSES[t.status as Status]}</span>
                     {(urgency === "high" || urgency === "critical") && (
-                      <span className={`badge ms-1 ${URGENCY_STYLE[urgency]}`} title={t.work_stopped ? "הפונה דיווח שהתקלה משביתה" : undefined}>
+                      <span className={`badge ms-1 ${URGENCY_STYLE[urgency]}`} title={t.work_stopped ? "זוהתה כמשביתה לפי תיאור הפנייה" : undefined}>
                         {urgency === "critical" && t.work_stopped ? "🚨 משביתה" : URGENCY_SHORT[urgency]}
                       </span>
                     )}

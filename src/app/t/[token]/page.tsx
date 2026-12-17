@@ -176,7 +176,7 @@ export default async function TrackPage({ params, searchParams }: PageProps<"/t/
       )}
 
       {(status === "cancelled" || status === "resolved") && (
-        <details id="reopen" className="card mt-6" open={status === "cancelled"}>
+        <details id="reopen" className="card mt-6" open={status === "cancelled" || sp.reopen === "1"}>
           <summary className="cursor-pointer font-semibold">
             {status === "cancelled" ? "לא קיבלת מענה? פתיחת הפנייה מחדש" : "הבעיה לא נפתרה? פתיחת הפנייה מחדש"}
           </summary>

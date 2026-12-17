@@ -94,7 +94,7 @@ export default async function TicketPage({ params, searchParams }: PageProps<"/a
             {(t.work_stopped || t.overdue) && (
               <div className="flex flex-wrap gap-2">
                 {t.work_stopped && (
-                  <span className="rounded-xl bg-red-50 px-3 py-1.5 text-sm font-semibold text-red-800 ring-1 ring-red-200">🚨 הפונה דיווח שהתקלה משביתה – לא יכול/ה לעבוד</span>
+                  <span className="rounded-xl bg-red-50 px-3 py-1.5 text-sm font-semibold text-red-800 ring-1 ring-red-200">🚨 זוהתה כתקלה משביתה לפי תיאור הפנייה</span>
                 )}
                 {t.overdue && (
                   <span className="rounded-xl bg-red-50 px-3 py-1.5 text-sm font-semibold text-red-800 ring-1 ring-red-200">⏰ פתוחה מעל יומיים ({formatWorkHours(t.sla_age)})</span>

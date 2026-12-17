@@ -63,6 +63,9 @@ ${body}
 const button = (href: string, label: string) =>
   `<a href="${href}" style="display:inline-block;background:#2563eb;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-weight:bold">${label}</a>`;
 
+const smallButton = (href: string, label: string) =>
+  `<a href="${href}" style="display:inline-block;border:1px solid #cbd5e1;color:#334155;text-decoration:none;padding:6px 14px;border-radius:8px;font-size:13px;font-weight:bold">${label}</a>`;
+
 type TicketInfo = {
   id: number;
   tracking_token: string;
@@ -86,7 +89,7 @@ export function receivedEmail(t: TicketInfo) {
   return { subject, html, text };
 }
 
-/** Sent when a ticket is marked resolved – asks for a 1–5 star rating. */
+/** Sent when a ticket is marked resolved – 1–5 star rating, plus a one-click way back if it isn't fixed. */
 export function resolvedEmail(t: TicketInfo) {
   const base = `${site()}/t/${t.tracking_token}`;
   const stars = [1, 2, 3, 4, 5]
@@ -95,30 +98,27 @@ export function resolvedEmail(t: TicketInfo) {
         `<a href="${base}?rate=${n}#feedback" style="display:inline-block;text-decoration:none;font-size:30px;color:#f59e0b;padding:0 4px" title="${n}">★<span style="display:block;font-size:12px;color:#64748b;text-align:center">${n}</span></a>`,
     )
     .join("");
-  const subject = `שמחנו לטפל בפנייתך! (פנייה מס' ${t.id})`;
+  const subject = `הפנייה טופלה (פנייה מס' ${t.id})`;
   const html = layout(`
-<h2 style="margin:0 0 12px">שמחנו לטפל בפנייתך! 🎉</h2>
-<p>היי ${esc(firstName(t.requester_name))}, הטיפול בפנייה מס' <b>${t.id}</b> (${esc(categoryLabel(t.category, t.category_other))}) הסתיים.</p>
-<p style="margin-bottom:4px"><b>נודה לך אם תדרג/י את השירות שקיבלת:</b></p>
+<p style="margin-top:0">היי ${esc(firstName(t.requester_name))}, פנייה מס' <b>${t.id}</b> (${esc(categoryLabel(t.category, t.category_other))}) טופלה.</p>
+<p style="margin-bottom:4px"><b>איך היה השירות?</b></p>
 <div style="direction:ltr;text-align:center;margin:8px 0 16px">${stars}</div>
-<p>ונשמח אם תשתף/י אותנו במשהו שחשוב לך שנדע – כל הערה עוזרת לנו להשתפר.</p>
-<p>${button(`${base}#feedback`, "לדירוג ולכתיבת משוב")}</p>
-<p style="color:#64748b;font-size:13px">הבעיה לא נפתרה? אפשר לפתוח את הפנייה מחדש מאותו עמוד.</p>`);
-  const text = `שמחנו לטפל בפנייתך! (פנייה מס' ${t.id})\nנודה לך אם תדרג/י את השירות (1–5 כוכבים) ותשתף/י אותנו במשהו שחשוב לך שנדע:\n${base}#feedback`;
+<p style="color:#64748b;font-size:13px;margin-bottom:6px">הבעיה לא נפתרה?</p>
+<p style="margin-top:0">${smallButton(`${base}?reopen=1#reopen`, "↻ פתיחה מחדש")}</p>`);
+  const text = `היי ${firstName(t.requester_name)}, פנייה מס' ${t.id} טופלה.\nדירוג השירות: ${base}#feedback\nהבעיה לא נפתרה? פתיחה מחדש: ${base}?reopen=1#reopen`;
   return { subject, html, text };
 }
 
 /** Sent when a ticket is cancelled – includes the technician's reason. */
 export function cancelledEmail(t: TicketInfo, reason: string) {
-  const link = `${site()}/t/${t.tracking_token}#reopen`;
-  const subject = `פנייתך בוטלה (פנייה מס' ${t.id})`;
+  const link = `${site()}/t/${t.tracking_token}?reopen=1#reopen`;
+  const subject = `הפנייה בוטלה (פנייה מס' ${t.id})`;
   const html = layout(`
-<h2 style="margin:0 0 12px">היי ${esc(firstName(t.requester_name))},</h2>
-<p>פנייתך (מס' <b>${t.id}</b>, ${esc(categoryLabel(t.category, t.category_other))}) בוטלה.</p>
-<p style="background:#f8fafc;border-right:4px solid #94a3b8;padding:10px 14px;margin:12px 0"><b>סיבת הביטול:</b><br>${esc(reason).replace(/\n/g, "<br>")}</p>
-<p>אם לא קיבלת מענה או שהבעיה עדיין קיימת, אפשר לפתוח את הפנייה מחדש:</p>
-<p>${button(link, "פתיחת הפנייה מחדש")}</p>`);
-  const text = `היי ${firstName(t.requester_name)},\nפנייתך (מס' ${t.id}) בוטלה עקב: ${reason}\nבמידה ולא קיבלת מענה ניתן לפתוח מחדש את הפנייה: ${link}`;
+<p style="margin-top:0">היי ${esc(firstName(t.requester_name))}, פנייה מס' <b>${t.id}</b> (${esc(categoryLabel(t.category, t.category_other))}) בוטלה.</p>
+<p style="background:#f8fafc;border-right:4px solid #94a3b8;padding:10px 14px;margin:12px 0"><b>סיבה:</b> ${esc(reason).replace(/\n/g, "<br>")}</p>
+<p style="color:#64748b;font-size:13px;margin-bottom:6px">עדיין צריך עזרה?</p>
+<p style="margin-top:0">${smallButton(link, "↻ פתיחה מחדש")}</p>`);
+  const text = `היי ${firstName(t.requester_name)}, פנייה מס' ${t.id} בוטלה.\nסיבה: ${reason}\nפתיחה מחדש: ${link}`;
   return { subject, html, text };
 }
 
