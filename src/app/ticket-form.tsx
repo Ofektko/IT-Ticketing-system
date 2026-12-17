@@ -13,6 +13,7 @@ type MoveApprover = { name: string; title: string; phone: string };
 const CATEGORY_ICON: Record<string, [string, string]> = {
   pc_connect: ["💻", "bg-violet-100"],
   login_issue: ["🔐", "bg-sky-100"],
+  no_network: ["📡", "bg-red-100"],
   screen: ["🖥️", "bg-blue-100"],
   web_access: ["🌐", "bg-green-100"],
   pc_install: ["📦", "bg-amber-100"],

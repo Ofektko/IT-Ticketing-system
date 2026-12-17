@@ -4,6 +4,7 @@
 export const CATEGORIES = {
   pc_connect: "חיבור מחשב",
   login_issue: "לא מצליח להתחבר למחשב (נא לצרף הודעת שגיאה)",
+  no_network: "אין רשת / אינטרנט",
   screen: "בעיה במסך",
   web_access: "בעיה בגישה לאתרים",
   pc_install: "התקנת מחשב (הפצה)",
@@ -23,6 +24,7 @@ export const CATEGORIES = {
 export const CATEGORY_HINTS: Partial<Record<Category, string>> = {
   login_issue: "נא לצרף צילום של הודעת השגיאה, או להעתיק את הטקסט שלה לתיאור.",
   web_access: "נא לרשום בתיאור את שם הרשת ואת האתרים שלא נגישים.",
+  no_network: "נא לרשום בתיאור באיזו רשת מדובר ומאיזו עמדה.",
   new_user: "נא לפרט בתיאור את ההיררכיה הרצויה של היוזר.",
 };
 
@@ -62,7 +64,7 @@ export const CATEGORY_KEYS = Object.keys(CATEGORIES) as [Category, ...Category[]
 export const URGENCY_KEYS = Object.keys(URGENCIES) as [Urgency, ...Urgency[]];
 export const STATUS_KEYS = Object.keys(STATUSES) as [Status, ...Status[]];
 /** Request types that stop work by definition (can't log in at all) – opened as critical. */
-export const CRITICAL_CATEGORIES: string[] = ["login_issue"];
+export const CRITICAL_CATEGORIES: string[] = ["login_issue", "no_network"];
 
 export const OPEN_STATUSES: Status[] = ["new", "in_progress", "waiting"];
 /** Statuses a technician can pick directly (cancelling has its own form with a mandatory reason). */
