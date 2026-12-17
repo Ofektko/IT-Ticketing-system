@@ -98,14 +98,16 @@ export function resolvedEmail(t: TicketInfo) {
         `<a href="${base}?rate=${n}#feedback" style="display:inline-block;text-decoration:none;font-size:30px;color:#f59e0b;padding:0 4px" title="${n}">★<span style="display:block;font-size:12px;color:#64748b;text-align:center">${n}</span></a>`,
     )
     .join("");
-  const subject = `הפנייה טופלה (פנייה מס' ${t.id})`;
+  const subject = `שמחנו לטפל בפנייתך! (פנייה מס' ${t.id})`;
   const html = layout(`
-<p style="margin-top:0">היי ${esc(firstName(t.requester_name))}, פנייה מס' <b>${t.id}</b> (${esc(categoryLabel(t.category, t.category_other))}) טופלה.</p>
+<h2 style="margin:0 0 12px">שמחנו לטפל בפנייתך! 🎉</h2>
+<p>היי ${esc(firstName(t.requester_name))}, פנייה מס' <b>${t.id}</b> (${esc(categoryLabel(t.category, t.category_other))}) טופלה.</p>
 <p style="margin-bottom:4px"><b>איך היה השירות?</b></p>
 <div style="direction:ltr;text-align:center;margin:8px 0 16px">${stars}</div>
+<p>רוצה לשתף אותנו במשהו שחשוב לך שנדע? <a href="${base}#feedback" style="color:#2563eb;font-weight:bold">לכתיבת משוב</a></p>
 <p style="color:#64748b;font-size:13px;margin-bottom:6px">הבעיה לא נפתרה?</p>
 <p style="margin-top:0">${smallButton(`${base}?reopen=1#reopen`, "↻ פתיחה מחדש")}</p>`);
-  const text = `היי ${firstName(t.requester_name)}, פנייה מס' ${t.id} טופלה.\nדירוג השירות: ${base}#feedback\nהבעיה לא נפתרה? פתיחה מחדש: ${base}?reopen=1#reopen`;
+  const text = `שמחנו לטפל בפנייתך! 🎉\nהיי ${firstName(t.requester_name)}, פנייה מס' ${t.id} טופלה.\nדירוג השירות ומשוב (משהו שחשוב לך שנדע): ${base}#feedback\nהבעיה לא נפתרה? פתיחה מחדש: ${base}?reopen=1#reopen`;
   return { subject, html, text };
 }
 
