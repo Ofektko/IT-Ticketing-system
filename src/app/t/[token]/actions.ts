@@ -41,7 +41,10 @@ export async function reopenTicket(token: string, formData: FormData) {
   if (!t || !["resolved", "cancelled"].includes(t.status) || !parsed.success) redirect(`/t/${token}`);
 
   const db = createAdminClient();
-  await db.from("tickets").update({ status: "new" }).eq("id", t.id);
+  // Only the first of several clicks reopens; the rest find it already open.
+  const { data: reopened } = await db
+    .from("tickets").update({ status: "new" }).eq("id", t.id).in("status", ["resolved", "cancelled"]).select("id");
+  if (!reopened?.length) redirect(`/t/${token}?done=reopen`);
   await db.from("ticket_events").insert({
     ticket_id: t.id,
     kind: "reopen",
