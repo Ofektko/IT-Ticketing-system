@@ -69,16 +69,21 @@ function drillTitle(view: View, a: Analytics, x: { handler?: string; category?: 
   }
 }
 
-function presets() {
+/** Israel calendar day (YYYY-MM-DD) of a timestamp. */
+const dayIL = (ts: string) => new Date(ts).toLocaleDateString("en-CA", { timeZone: "Asia/Jerusalem" });
+
+function presets(firstDay: string) {
   const today = todayIL();
   const [y, m] = today.split("-");
   return [
     { label: "היום", from: today, to: today },
     { label: "7 ימים", from: todayIL(-6), to: today },
+    { label: "14 ימים", from: todayIL(-13), to: today },
     { label: "30 ימים", from: todayIL(-29), to: today },
     { label: "החודש", from: `${y}-${m}-01`, to: today },
     { label: "90 ימים", from: todayIL(-89), to: today },
     { label: "השנה", from: `${y}-01-01`, to: today },
+    { label: "כל הזמנים", from: firstDay < today ? firstDay : today, to: today },
   ];
 }
 
@@ -97,6 +102,9 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/admin/
   const cat = one("cat");
 
   const supabase = await createClient();
+  const { data: first } = await supabase.from("tickets").select("created_at").order("created_at").limit(1).maybeSingle();
+  const firstDay = first ? dayIL(first.created_at) : todayIL();
+  const allTime = from === (firstDay < todayIL() ? firstDay : todayIL()) && to === todayIL();
   const [{ data: teams }, { data: raw, error }, { data: drillRaw }] = await Promise.all([
     supabase.from("teams").select("slug, name").order("slug"),
     supabase.rpc("analytics", { p_from: from, p_to: to, p_team: team || null }),
@@ -132,7 +140,7 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/admin/
         <div>
           <h1 className="text-2xl font-bold">ניתוח נתונים</h1>
           <p className="text-sm text-slate-600">
-            {formatDay(from)} – {formatDay(to)} · {teamName ? `צוות ${teamName}` : "כל הצוותים"}
+            {allTime && "כל הזמנים · "}{formatDay(from)} – {formatDay(to)} · {teamName ? `צוות ${teamName}` : "כל הצוותים"}
           </p>
         </div>
         <span className="badge bg-amber-100 text-amber-800">מנהלים בלבד</span>
@@ -141,7 +149,7 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/admin/
       {/* Filters: one row above everything they control */}
       <form method="get" className="card flex flex-wrap items-end gap-3">
         <div className="flex w-full flex-wrap gap-2">
-          {presets().map((p) => {
+          {presets(firstDay).map((p) => {
             const active = p.from === from && p.to === to;
             return (
               <Link
