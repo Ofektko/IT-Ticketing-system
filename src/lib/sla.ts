@@ -10,8 +10,8 @@ export const SLA_CLASSES = { critical: "תקלה משביתה", routine: "שגר
 export type SlaClass = keyof typeof SLA_CLASSES;
 export const SLA_CLASS_KEYS = Object.keys(SLA_CLASSES) as [SlaClass, ...SlaClass[]];
 
-/** Defaults the migrations seed: critical within 4 working hours, routine within 2 working days. */
-export const DEFAULT_SLA_TARGETS: Record<SlaClass, number> = { critical: 4, routine: 16 };
+/** Defaults the migrations seed: critical within 4 working hours, routine within 1 working day. */
+export const DEFAULT_SLA_TARGETS: Record<SlaClass, number> = { critical: 4, routine: 8 };
 
 /** The `sla_targets` row that holds each class. */
 export const SLA_CLASS_ROW: Record<SlaClass, Urgency> = { critical: "critical", routine: "normal" };
@@ -50,7 +50,7 @@ export function slaPercent(met: number, n: number): number | null {
 
 const hrs = (h: number) => `${h.toLocaleString("he-IL", { maximumFractionDigits: 1 })} ש'`;
 
-/** One-line summary of the targets for a dashboard tile: "משביתה 4 ש' · שגרתית 16 ש'". */
+/** One-line summary of the targets for a dashboard tile: "משביתה 4 ש' · שגרתית 8 ש'". */
 export function slaSummary(t: Record<SlaClass, number>): string {
   return `משביתה ${hrs(t.critical)} · שגרתית ${hrs(t.routine)}`;
 }
