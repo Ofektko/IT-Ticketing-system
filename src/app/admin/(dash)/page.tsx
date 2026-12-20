@@ -181,7 +181,7 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
           <Link href={href({ flag: "", created: "", status: "open" })} className="rounded-full bg-slate-100 px-3 py-1 text-sm font-semibold text-slate-700 hover:bg-slate-200">✕ ניקוי</Link>
         )}
         <span className="ms-auto flex items-center gap-1.5 text-xs text-slate-500">
-          <span className="inline-block h-3 w-3 rounded-sm bg-red-100 ring-1 ring-red-300" /> קריטית / פתוחה מעל יומיים
+          <span className="inline-block h-3 w-3 rounded-sm bg-red-100 ring-1 ring-red-300" /> קריטית / חריגת SLA
         </span>
       </div>
 
