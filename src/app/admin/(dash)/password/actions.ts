@@ -61,7 +61,7 @@ export async function changeEmail(formData: FormData) {
   }
 
   const text = `מייל הכניסה של ${staff.full_name} למערכת הפניות שונה מ-${staff.email} ל-${next}.\nאם לא אתם ביצעתם את השינוי – פנו מיד למנהל המערכת.`;
-  const html = `<div dir="rtl" style="font-family:Arial,sans-serif;line-height:1.6">${text.replace(/[<>&]/g, "").replace("\n", "<br>")}</div>`;
+  const html = `<div dir="rtl" style="font-family:Arial,sans-serif;line-height:1.6">${text.replace(/[<>&]/g, "").replace(/\n/g, "<br>")}</div>`;
   await Promise.all([
     sendMail(staff.email, "מייל הכניסה שלך למערכת הפניות שונה", html, text),
     sendMail(next, "מייל הכניסה שלך למערכת הפניות שונה", html, text),
@@ -90,7 +90,7 @@ export async function resetTechPassword(formData: FormData) {
 
   // A notice (never the password itself), so an unexpected reset doesn't go unnoticed.
   const text = `הסיסמה של משתמש ${target.full_name} (${target.email}) במערכת הפניות אופסה על ידי ${staff.full_name}.\nאת הסיסמה החדשה יש לקבל מהמנהל.`;
-  const html = `<div dir="rtl" style="font-family:Arial,sans-serif;line-height:1.6">${text.replace(/[<>&]/g, "").replace("\n", "<br>")}</div>`;
+  const html = `<div dir="rtl" style="font-family:Arial,sans-serif;line-height:1.6">${text.replace(/[<>&]/g, "").replace(/\n/g, "<br>")}</div>`;
   await sendMail(target.email, "הסיסמה למערכת הפניות אופסה", html, text);
   back(`tech_ok=${encodeURIComponent(target.full_name)}#tech`);
 }

@@ -2,7 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { headers } from "next/headers";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { RATE_LIMIT } from "./constants";
+import { LOGIN_LIMIT, RATE_LIMIT } from "./constants";
 
 /** Hash of the client IP – we never store raw IPs. */
 export async function clientIpHash() {
@@ -29,4 +29,21 @@ export async function checkAndRecord(db: SupabaseClient, ipHash: string) {
 
   await db.from("submission_log").insert({ ip_hash: ipHash });
   return true;
+}
+
+/** True while this IP has had too many failed staff logins recently. */
+export async function loginBlocked(db: SupabaseClient, ipHash: string) {
+  const since = new Date(Date.now() - LOGIN_LIMIT.windowMinutes * 60_000).toISOString();
+  const { count, error } = await db
+    .from("login_failures")
+    .select("id", { count: "exact", head: true })
+    .eq("ip_hash", ipHash)
+    .gte("created_at", since)
+    .retry(false);
+  if (error) throw error;
+  return (count ?? 0) >= LOGIN_LIMIT.max;
+}
+
+export async function recordLoginFailure(db: SupabaseClient, ipHash: string) {
+  await db.from("login_failures").insert({ ip_hash: ipHash });
 }

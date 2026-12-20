@@ -8,7 +8,7 @@ import { log } from "@/lib/log";
  * project inside the free plan:
  *  1. Deletes attachment files of tickets closed more than ATTACHMENT_RETENTION_DAYS
  *     ago (default 180). Ticket rows are kept, so statistics never lose history.
- *  2. Trims the rate-limit log (only the last few minutes are ever needed).
+ *  2. Trims the rate-limit logs (form submissions, failed logins; only minutes are ever needed).
  *  3. Being a daily database query, it also stops the free project from pausing
  *     after a week without traffic (e.g. during holidays).
  *  4. Health check: if something needs attention (e-mails failing, free-plan space
@@ -59,6 +59,7 @@ export async function GET(request: Request) {
 
   const dayAgo = new Date(Date.now() - 86_400_000).toISOString();
   await db.from("submission_log").delete().lt("created_at", dayAgo);
+  await db.from("login_failures").delete().lt("created_at", dayAgo);
 
   const alerts = await healthAlerts(db);
   log.info("cron.maintenance", { purged, retentionDays: days, alerts: alerts.length });

@@ -14,6 +14,7 @@ import { ATTACHMENT_MAX_BYTES, ATTACHMENT_TYPES, RATE_LIMIT } from "@/lib/consta
 import { ORG } from "@/lib/org";
 import { approverLabel, getMoveApprover } from "@/lib/settings";
 import { log } from "@/lib/log";
+import { contentMatchesType } from "@/lib/file-type";
 
 export type SubmitState = {
   message?: string;
@@ -52,6 +53,10 @@ export async function submitTicket(_prev: SubmitState, formData: FormData): Prom
       return { errors: { attachment: "הקובץ גדול מ-5MB" }, values: raw, message: "נא לתקן את השדות המסומנים." };
     if (!ATTACHMENT_TYPES.includes(file.type))
       return { errors: { attachment: "ניתן לצרף תמונה או PDF בלבד" }, values: raw, message: "נא לתקן את השדות המסומנים." };
+    if (!(await contentMatchesType(file))) {
+      log.warn("ticket.attachment_type_mismatch", { claimed: file.type });
+      return { errors: { attachment: "הקובץ פגום או שאינו באמת תמונה / PDF" }, values: raw, message: "נא לתקן את השדות המסומנים." };
+    }
   }
 
   // Workstation moves need prior approval, and the approval itself attached as proof.

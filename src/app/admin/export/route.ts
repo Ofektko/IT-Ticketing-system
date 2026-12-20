@@ -31,7 +31,7 @@ export async function GET() {
   const esc = (v: unknown) => {
     const s = v == null ? "" : String(v);
     // Quote everything; neutralise spreadsheet formula injection.
-    return `"${(/^[=+\-@]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`;
+    return `"${(/^[=+\-@\t\r]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`;
   };
   const header = ["מזהה פנייה", "תאריך פתיחה", "תאריך עדכון אחרון", "שם מלא", "טלפון", "מייל", "קומה", "חדר או אזור", "נושא הפנייה", "תיאור", "פרטים נוספים", "צוות מטפל", "גורם מטפל", "דחיפות", "סטטוס", "סיבת ביטול", "תאריך סגירה", ...(isManager ? ["דירוג", "משוב"] : [])];
   const rows = data.map((t) => [
