@@ -48,12 +48,5 @@ export function slaPercent(met: number, n: number): number | null {
   return n > 0 ? Math.round((met / n) * 100) : null;
 }
 
-const hrs = (h: number) => `${h.toLocaleString("he-IL", { maximumFractionDigits: 1 })} ש'`;
-
-/** One-line summary of the targets for a dashboard tile: "משביתה 4 ש' · שגרתית 8 ש'". */
-export function slaSummary(t: Record<SlaClass, number>): string {
-  return `משביתה ${hrs(t.critical)} · שגרתית ${hrs(t.routine)}`;
-}
-
 /** Technician-facing wording for an open ticket past its SLA target (owner's choice). */
 export const SLA_BREACH_LABEL = "נדרש טיפול בדחיפות";

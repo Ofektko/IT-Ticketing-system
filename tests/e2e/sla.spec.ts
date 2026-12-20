@@ -42,7 +42,8 @@ test.describe("SLA targets (work-stopping / routine)", () => {
     await page.goto(`/admin?team=all&q=${encodeURIComponent(name)}`);
     const row = page.locator("tbody tr").filter({ hasText: name });
     await expect(row.getByText("⏰ נדרש טיפול בדחיפות")).toBeVisible();
-    await expect(page.getByText("משביתה 4 ש' · שגרתית 8 ש'")).toBeVisible();
+    // technicians see what needs attention, never the target hours (those live in Settings)
+    await expect(page.getByText("משביתה 4 ש' · שגרתית 8 ש'")).toHaveCount(0);
   });
 
   test("a manager edits the targets in Settings; technicians can't", async ({ page }) => {

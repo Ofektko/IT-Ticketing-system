@@ -181,7 +181,7 @@ export default async function TrackPage({ params, searchParams }: PageProps<"/t/
             {status === "cancelled" ? "לא קיבלת מענה? פתיחת הפנייה מחדש" : "הבעיה לא נפתרה? פתיחת הפנייה מחדש"}
           </summary>
           <form action={reopenTicket.bind(null, token)} className="mt-3 space-y-3">
-            <textarea name="message" rows={3} required minLength={3} maxLength={2000} className="field" placeholder="ספר/י בקצרה מה עדיין לא תקין (ללא מידע מסווג)" />
+            <textarea name="message" rows={3} required minLength={3} maxLength={2000} className="field" placeholder="ספר/י בקצרה מה עדיין לא תקין" />
             <button className="btn">פתיחה מחדש</button>
           </form>
         </details>

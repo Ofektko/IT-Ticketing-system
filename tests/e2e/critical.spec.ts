@@ -42,7 +42,7 @@ test.describe("critical vs. regular tickets", () => {
     const openTile = page.locator("a", { hasText: "פניות פתוחות" }).first();
     const total = Number(await openTile.locator("p").nth(1).textContent());
     const split = (await openTile.locator("[data-split]").textContent()) ?? "";
-    const m = split.match(/(\d+) קריטיות · (\d+) רגילות/);
+    const m = split.match(/(\d+) משביתות · (\d+) לא משביתות/);
     expect(m).not.toBeNull();
     expect(Number(m![1]) + Number(m![2])).toBe(total);
     // technicians: the SLA-breach tile is labelled "urgent handling required"
@@ -77,6 +77,6 @@ test.describe("analytics split", () => {
     await expect(page.getByText("חריגות SLA", { exact: true })).toHaveCount(0);
 
     await page.goto("/admin/analytics");
-    await expect(page.locator("a", { hasText: "פניות שנפתחו" }).first()).toContainText(/\d+ קריטיות · \d+ רגילות/);
+    await expect(page.locator("a", { hasText: "פניות שנפתחו" }).first()).toContainText(/\d+ משביתות · \d+ לא משביתות/);
   });
 });

@@ -18,27 +18,35 @@ It replaces a Google Form + spreadsheet workflow with a real ticket lifecycle:
 
 > All screenshots use **fictional demo data** on a local stack (`npm run screenshots`). No production or organization data.
 
-| Public request form | Mobile | Upload warning |
+**Employees (no login)**
+
+| Request form | Mobile | Tracking page |
 |---|---|---|
-| ![Request form](docs/screenshots/request-form.png) | ![Request form on a phone](docs/screenshots/request-form-mobile.png) | ![Classified-upload warning](docs/screenshots/upload-warning.png) |
+| ![Request form](docs/screenshots/request-form.png) | ![Request form on a phone](docs/screenshots/request-form-mobile.png) | ![Tracking page](docs/screenshots/tracking.png) |
 
-| Manager view: all teams + KPI tiles | Ticket page: SLA alert, timeline, transfer |
-|---|---|
-| ![Manager queue](docs/screenshots/manager-queue.png) | ![Ticket page](docs/screenshots/ticket.png) |
+**Technicians:** a clean queue and a ticket page, nothing to configure
 
-| Analytics (managers only) | Users & teams |
-|---|---|
-| ![Analytics](docs/screenshots/analytics.png) | ![Users and teams](docs/screenshots/staff.png) |
-
-| Settings: SLA targets, quota, e-mail test | Requester tracking page | Dark mode |
+| Team queue | Ticket page | Dark mode |
 |---|---|---|
-| ![Settings](docs/screenshots/settings.png) | ![Tracking page](docs/screenshots/tracking.png) | ![Dark mode](docs/screenshots/dark-queue.png) |
+| ![Technician queue](docs/screenshots/tech-queue.png) | ![Ticket page](docs/screenshots/ticket.png) | ![Dark mode](docs/screenshots/dark-queue.png) |
+
+**Managers:** dashboard tiles, analytics, people and teams
+
+| Dashboard | Analytics |
+|---|---|
+| ![Manager queue](docs/screenshots/manager-queue.png) | ![Analytics](docs/screenshots/analytics.png) |
+
+**Behind the scenes (managers only):** how things are defined
+
+| Users & teams | Settings (response targets, contacts, handlers) |
+|---|---|
+| ![Users and teams](docs/screenshots/staff.png) | ![Settings](docs/screenshots/settings.png) |
 
 ## Features
 
 ### For employees (no login)
 - Hebrew/RTL, mobile-friendly form with **exactly the fields of the organization's existing form**: full name, e-mail (optional, for updates), phone, floor (fixed list), room/area, request type (14 types + "other" with free text), detailed description
-- Optional attachment (image/PDF, max 5 MB). Before the file picker opens, a dialog warns: **"נא לא להעלות צילומים מסווגים"** ("do not upload classified images")
+- Optional attachment (image/PDF, max 5 MB).
 - A private tracking link that shows live status and messages from IT
 - E-mails: confirmation on submit, a **1–5 star rating request** when the ticket is resolved, and the **cancellation reason** with a one-click "reopen" when it is cancelled
 
@@ -48,9 +56,17 @@ It replaces a Google Form + spreadsheet workflow with a real ticket lifecycle:
 - **Transfer between teams** with a **mandatory note**. The ticket returns to the new team's unassigned queue and that team gets an e-mail
 - **Cancel** with a **mandatory reason**, which is e-mailed to the requester
 - Status, urgency (set by IT during triage) and assignee (limited to the handling team), plus internal notes vs. public replies
-- Full audit timeline and KPI cards per team: open, unhandled, critical, today, resolved in the last 7 days, average resolution time, average rating
-- Critical vs. regular: every count tile (dashboard and analytics) shows its critical / regular split next to the combined total; the queue paints critical tickets red, critical tickets past their SLA target (4 working hours) bright red and sorts them first, and regular tickets past target orange
+- Full audit timeline and KPI cards per team: open, unhandled, today, resolved in the last 7 days, and a tile for tickets that need urgent handling
+- The queue shows work-stopping tickets in red and tickets that need urgent handling in bright red or orange, sorted first. Technicians see no targets or hour definitions, only what needs attention
 - Excel-compatible CSV export
+
+### For managers
+- The same queue for all teams, plus dashboard tiles: every count shows its **work-stopping / not work-stopping** split, average handling time (overall and for work-stopping tickets) and average rating
+- Analytics: requests by type, top handlers, SLA compliance, ratings and feedback, reopened tickets, drill-down from any number
+
+### Behind the scenes (managers, Settings and Users & teams)
+- Response targets: work-stopping tickets (default 4 working hours) and routine tickets (default 8). They drive the "needs urgent handling" mark and the compliance figures, and are edited in Settings with no redeploy
+- How times are counted (working hours Sun–Thu, waiting-for-customer excluded), logins, teams, alert mailboxes, routing, handlers and team contact details
 
 ### Roles
 | | Technician | Manager |
@@ -179,7 +195,7 @@ searchable in the Vercel logs, and never containing names, phones, addresses or 
 ```
 src/
   app/
-    page.tsx, ticket-form.tsx, actions.ts   # request form (+ upload warning) and submit action
+    page.tsx, ticket-form.tsx, actions.ts   # request form and submit action
     t/[token]/                              # requester tracking page, rating, reopen
     admin/login/                            # technician login
     admin/(dash)/                           # team queues, ticket page, update/transfer/cancel actions

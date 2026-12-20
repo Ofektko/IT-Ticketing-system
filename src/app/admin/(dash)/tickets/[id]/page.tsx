@@ -99,7 +99,7 @@ export default async function TicketPage({ params, searchParams }: PageProps<"/a
                   <span className="rounded-xl bg-red-50 px-3 py-1.5 text-sm font-semibold text-red-800 ring-1 ring-red-200">🚨 זוהתה כתקלה משביתה לפי תיאור הפנייה</span>
                 )}
                 {t.overdue && (
-                  <span className="rounded-xl bg-red-50 px-3 py-1.5 text-sm font-semibold text-red-800 ring-1 ring-red-200">⏰ {SLA_BREACH_LABEL} – פתוחה {formatWorkHours(t.sla_age)}, היעד ל{urgency === "critical" ? "תקלה משביתה" : "פנייה שגרתית"} הוא {formatWorkHours(t.sla_target)}</span>
+                  <span className="rounded-xl bg-red-50 px-3 py-1.5 text-sm font-semibold text-red-800 ring-1 ring-red-200">⏰ {SLA_BREACH_LABEL} – פתוחה {formatWorkHours(t.sla_age)}</span>
                 )}
               </div>
             )}
@@ -150,7 +150,7 @@ export default async function TicketPage({ params, searchParams }: PageProps<"/a
             </ul>
 
             <form action={addComment.bind(null, t.id)} className="mt-4 space-y-2 border-t pt-4">
-              <textarea id="comment" name="body" rows={3} className="field" placeholder="כתבו הערה או תשובה… (ללא מידע מסווג)" required maxLength={5000} />
+              <textarea id="comment" name="body" rows={3} className="field" placeholder="כתבו הערה או תשובה…" required maxLength={5000} />
               <div className="flex items-center justify-between">
                 <label className="flex items-center gap-2 text-sm">
                   <input type="checkbox" name="is_public" className="h-4 w-4" />

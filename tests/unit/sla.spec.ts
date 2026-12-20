@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { DEFAULT_SLA_TARGETS, slaClass, slaPercent, slaState, slaSummary, slaTargetsFromRows } from "@/lib/sla";
+import { DEFAULT_SLA_TARGETS, slaClass, slaPercent, slaState, slaTargetsFromRows } from "@/lib/sla";
 
 test("two SLA classes: critical 4 working hours, routine 1 working day", () => {
   expect(DEFAULT_SLA_TARGETS).toEqual({ critical: 4, routine: 8 });
@@ -33,7 +33,3 @@ test("slaPercent", () => {
   expect(slaPercent(2, 3)).toBe(67);
 });
 
-test("slaSummary", () => {
-  expect(slaSummary({ critical: 4, routine: 8 })).toBe("משביתה 4 ש' · שגרתית 8 ש'");
-  expect(slaSummary({ critical: 2.5, routine: 8 })).toBe("משביתה 2.5 ש' · שגרתית 8 ש'");
-});

@@ -66,9 +66,6 @@ const table = (page) => page.locator("tbody tr td").first().waitFor();
   const { ctx, page } = await session(null);
   await page.goto(BASE);
   await shot(page, "request-form", { fullPage: true });
-  await page.getByText("העלאת קובץ").click();
-  await page.getByRole("dialog").waitFor();
-  await shot(page, "upload-warning");
   await ctx.close();
 }
 // Phone view of the form
