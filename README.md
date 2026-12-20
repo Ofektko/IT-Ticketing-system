@@ -32,7 +32,7 @@ It replaces a Google Form + spreadsheet workflow with a real ticket lifecycle:
 |---|---|---|
 | Team queues, handle / transfer / cancel tickets | ✓ | ✓ |
 | Requester **ratings and feedback** (ticket page, KPI, export) | – | ✓ |
-| Analytics dashboard | – | ✓ |
+| Analytics dashboard (roadmap) | – | ✓ |
 
 Ratings live in a separate `ticket_feedback` table whose RLS policy allows **managers only**. Technicians get zero rows even when they call the API directly, and they can't promote themselves to manager.
 
@@ -145,11 +145,9 @@ searchable in the Vercel logs, and never containing names, phones, addresses or 
 
 ## Roadmap
 
-- [x] **Analytics dashboard (managers only):** resolved tickets by request type and by technician, averages (resolution time, first response, rating), reopens, ratings and feedback, custom date ranges; every number opens the tickets behind it
-- [x] Import historical tickets from the old Google Forms / Sheets (ticket numbering continues from the sheet)
-- [x] SLA in business hours (Sun–Thu 09:00–17:00, waiting time excluded), automatic "critical" for work-stopping faults, "open over 2 working days" highlighting
-- [x] CI: typecheck, lint, unit and end-to-end tests on every push and pull request
-- [ ] SLA targets per urgency level
+- [ ] **Analytics dashboard (managers only):** resolved tickets by request type and by technician, averages (resolution time, first response, rating), most common request types, trends over time. The schema already records everything this needs: `team`, `assigned_to`, `category`, `first_response_at`, `resolved_at`, `closed_at`, ratings in `ticket_feedback`, and transfers in `ticket_events`
+- [ ] Import historical tickets from the existing Google Forms responses (CSV)
+- [ ] SLA targets per urgency with breach highlighting
 - [ ] Admin screen for technicians, teams and routing (today: script + SQL)
 
 ## Project structure
@@ -169,7 +167,5 @@ src/
     org.ts, constants.ts, validation.ts, rate-limit.ts, log.ts
   proxy.ts                                  # guards /admin/*
 supabase/migrations/                        # schema, routing, RLS, triggers, storage
-scripts/add-technician.mjs, seed-local.mjs, local-env.mjs
-tests/unit/                                 # logic tests (Playwright runner, no browser)
-tests/e2e/                                  # browser + API tests against the local stack
+scripts/add-technician.mjs
 ```
