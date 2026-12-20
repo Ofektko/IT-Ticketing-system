@@ -2,8 +2,8 @@
 
 ## Reporting a vulnerability
 
-Please **do not open a public issue**. Report privately through GitHub
-(**Security → Report a vulnerability** on this repository) or to the repository owner.
+Please **do not open a public issue**. Report privately to the repository owner
+(once the repository is public: **Security → Report a vulnerability** on GitHub).
 Include what you found, how to reproduce it, and the impact. You'll get an answer within a few days.
 
 Only the latest version on `main` (deployed to Vercel) is supported.
