@@ -13,6 +13,7 @@ import { emailRequester, emailTeam } from "@/lib/notifications";
 import { ATTACHMENT_MAX_BYTES, ATTACHMENT_TYPES, RATE_LIMIT } from "@/lib/constants";
 import { ORG } from "@/lib/org";
 import { approverLabel, getMoveApprover } from "@/lib/settings";
+import { log } from "@/lib/log";
 
 export type SubmitState = {
   message?: string;
@@ -65,8 +66,12 @@ export async function submitTicket(_prev: SubmitState, formData: FormData): Prom
   const db = createAdminClient();
 
   // If the anti-spam check itself can't reach the database, don't block a real user on it.
-  const allowed = await checkAndRecord(db, await clientIpHash()).catch(() => true);
+  const allowed = await checkAndRecord(db, await clientIpHash()).catch((error) => {
+    log.warn("rate_limit.check_failed", { error });
+    return true;
+  });
   if (!allowed) {
+    log.warn("rate_limit.blocked");
     return {
       values: raw,
       message: `נשלחו יותר מ-${RATE_LIMIT.max} פניות ב-${RATE_LIMIT.windowMinutes} הדקות האחרונות מהרשת שלכם. נסו שוב בעוד כמה דקות.`,
@@ -80,7 +85,7 @@ export async function submitTicket(_prev: SubmitState, formData: FormData): Prom
       .from("attachments")
       .upload(attachment_path, file, { contentType: file.type });
     if (error) {
-      console.error("upload failed", error);
+      log.error("ticket.upload_failed", { error });
       return { values: raw, message: "העלאת הקובץ נכשלה. נסו שוב או שלחו בלי קובץ." };
     }
   }
@@ -98,14 +103,16 @@ export async function submitTicket(_prev: SubmitState, formData: FormData): Prom
       // Critical = work-stopping: detected from the text, or a request type that stops work by definition.
       urgency: workStopped || CRITICAL_CATEGORIES.includes(parsed.data.category) ? "critical" : "normal",
     })
-    .select("id, tracking_token")
+    .select("id, tracking_token, team, urgency")
     .single();
 
   if (error || !ticket) {
-    console.error("insert failed", error);
+    log.error("ticket.insert_failed", { category: parsed.data.category, error });
     // Everything the user typed stays in the form; say plainly what to do.
     return { values: raw, message: "המערכת לא זמינה כרגע והפנייה לא נשמרה. הפרטים שמילאת נשארו בטופס – נסו לשלוח שוב בעוד כמה דקות. בתקלה דחופה פנו טלפונית לצוות ה-IT." };
   }
+
+  log.info("ticket.created", { id: ticket.id, team: ticket.team, urgency: ticket.urgency, category: parsed.data.category, attachment: hasFile });
 
   if (isMove) {
     await db.from("ticket_events").insert({

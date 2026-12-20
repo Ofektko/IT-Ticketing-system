@@ -1,5 +1,6 @@
 import "server-only";
 import { createAdminClient } from "./supabase/admin";
+import { log } from "./log";
 import { cancelledEmail, transferredEmail, receivedEmail, resolvedEmail, sendMail, teamEmail } from "./mail";
 
 /**
@@ -36,9 +37,10 @@ async function logMail(ticketId: number, what: string, to: string, res: Awaited<
     : res.skipped
       ? `מייל (${what}) לא נשלח – שרת הדואר לא מוגדר`
       : `נשלח מייל (${what}) אל ${maskEmail(to)}`;
-  await createAdminClient()
+  const { error } = await createAdminClient()
     .from("ticket_events")
     .insert({ ticket_id: ticketId, kind: res.ok && !res.skipped ? "email_sent" : "email", body: body.slice(0, 1000) });
+  if (error) log.error("mail.timeline_insert_failed", { ticketId, error });
 }
 
 type RequesterMail =

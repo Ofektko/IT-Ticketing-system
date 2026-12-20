@@ -37,9 +37,9 @@ The owner is an Information Systems student; this repo is also a portfolio piece
 - Rate limit: `RATE_LIMIT_MAX` = 30 per 10 min per IP (owner's decision).
 
 ## Workflow
-1. Local stack: `dockerd &` if needed, `npx supabase start` (psql: `postgresql://postgres:postgres@127.0.0.1:54322/postgres`, Mailpit :54324). A fresh local DB has no staff users; create the test logins with `npm run add-tech -- mgr@test.local <password> "Test manager" - manager` and `npm run add-tech -- shared@test.local <password> "Shared login" -` (needs `.env.local`).
+1. Local stack: `dockerd &` if needed, `npx supabase start` (psql: `postgresql://postgres:postgres@127.0.0.1:54322/postgres`, Mailpit :54324). Then `npm run env:local` (writes `.env.local` for the local stack) and `npm run seed` (logins mgr/shared/bolt/cliff `@test.local`, password `Local-test-pass-1`, handlers, sample tickets; local URL only).
 2. New migration in `supabase/migrations/`, apply locally with psql. `npx tsc --noEmit`, `npm run build`, restart `npm start` (kill `next-server` first – stale builds cause false failures).
-3. Test with Playwright (Chromium is pre-installed); wait for `tbody tr td` / real content, not the loading skeleton.
+3. `npm run lint`, `npm run test:unit`, `npm run test:e2e` (Playwright, needs a fresh `npm run build`; add a test for new behavior in `tests/`). Wait for `tbody tr td` / real content, not the loading skeleton. CI (`.github/workflows/ci.yml`) runs the same on every push/PR. Log server events with `log` from `src/lib/log.ts` (ids only, no personal data).
 4. Prod: apply the migration through the Supabase Management API (`/v1/projects/<ref>/database/query`), then commit + push to `main`. Vercel auto-deploys; if the newest deployment isn't the new commit, trigger one via the Vercel API (`v13/deployments` with `gitSource`). Confirm `READY <sha>`.
 5. Commit as the user, committer `Claude <noreply@anthropic.com>`.
 
