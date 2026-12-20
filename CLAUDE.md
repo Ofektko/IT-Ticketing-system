@@ -46,10 +46,7 @@ The owner is an Information Systems student; this repo is also a portfolio piece
 ## Working from the cloud (no local folder)
 All work runs from the Claude project's cloud container; there is no local checkout to rely on.
 - Local stack: `cp .env.example .env.local`, then paste the keys printed by `npx supabase start` (SMTP_HOST=127.0.0.1, SMTP_PORT=54325). Nothing org-specific is needed locally.
-- Prod steps (Workflow step 4) read these **environment secrets** (Project settings → environment). Never print their values:
-  - `SUPABASE_ACCESS_TOKEN` – Supabase personal access token (Management API, `Authorization: Bearer`).
-  - `SUPABASE_PROJECT_REF` – the prod project ref (the `<ref>` in step 4).
-  - `VERCEL_TOKEN` – Vercel access token (deployments API).
-  - `VERCEL_PROJECT_ID` and `VERCEL_TEAM_ID` (the Vercel project is under a team).
-- If a secret is missing, say so and stop at that step; don't ask for the value in chat.
+- Prod access (Supabase Management API, Vercel API) goes through **network secrets** configured for the environment: the proxy injects the tokens into requests, so there are no env vars to read and no token to paste. Call the APIs without an `Authorization` header and never ask for or print tokens.
+- Look up the Supabase project ref and the Vercel project/team IDs via the APIs (`GET /v1/projects`, Vercel `v9/projects`) instead of storing them.
+- If an API call is rejected as unauthorized, say so and stop at that step; the owner fixes it in Project settings.
 - Prod app values (`SUPABASE_SECRET_KEY`, `SMTP_*`, `ORG_*`, `CRON_SECRET`, …) live only in Vercel env vars; the container doesn't need them.
