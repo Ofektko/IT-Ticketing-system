@@ -25,6 +25,7 @@ The owner is an Information Systems student; this repo is also a portfolio piece
 ## Key places
 - Request form: `src/app/ticket-form.tsx`, action `src/app/actions.ts`, per-type fields `src/lib/details.ts`, work-stopping detection `src/lib/critical.ts`.
 - Staff: `src/app/admin/(dash)/` (dashboard, ticket page, analytics, handlers/settings, password). Actions: `src/app/admin/(dash)/actions.ts`.
+- Users & teams (managers): `src/app/admin/(dash)/staff/` – logins (create, team, role, deactivate = `active=false` + auth ban), teams, alert mailboxes, `category_routing`. Writes go through the manager's session under RLS; only auth-user create/ban uses the secret key. A DB trigger keeps at least one active manager. `npm run add-tech` is only for bootstrapping the first manager.
 - Requester tracking page: `src/app/t/[token]/`. E-mail templates: `src/lib/mail.ts`; sending + timeline logging: `src/lib/notifications.ts`.
 - Labels/enums: `src/lib/constants.ts` (must match DB enums). SLA = business hours Sun–Thu 09:00–17:00 Israel time, minus "waiting" time (`business_hours`, `sla_hours` SQL functions).
 - Health: `/api/health`; daily health alerts in the cron route; CSV export/backup `/admin/export`.
