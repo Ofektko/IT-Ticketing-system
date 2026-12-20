@@ -11,6 +11,7 @@ It replaces a Google Form + spreadsheet workflow with a real ticket lifecycle:
 ![Technician queue: critical tickets in red, past-target ones in bright red](docs/screenshots/tech-queue.png)
 
 **בקצרה:** טופס פנייה ציבורי בעברית → ניתוב אוטומטי לצוות → תור טכנאים עם SLA בשעות עבודה וסימון תקלות משביתות → סגירה, עדכון במייל ודירוג של הפונה → לוח נתונים למנהלים.
+
 **Stack:** Next.js 16 · Supabase (Postgres + RLS) · Tailwind 4 · Vercel · GitHub Actions CI · Playwright · $0/month.
 
 ## Screenshots
