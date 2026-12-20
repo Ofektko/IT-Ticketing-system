@@ -34,7 +34,6 @@ export function TicketForm({ floors, moveApprover }: { floors: string[]; moveApp
   const [state, action, pending] = useActionState<SubmitState, FormData>(submitTicket, {});
   const formRef = useRef<HTMLFormElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  const warnRef = useRef<HTMLDialogElement>(null);
   const moveRef = useRef<HTMLDialogElement>(null);
   // Workstation moves: the requester must confirm prior approval in a dialog first.
   const [moveApproved, setMoveApproved] = useState(false);
@@ -289,7 +288,7 @@ export function TicketForm({ floors, moveApprover }: { floors: string[]; moveApp
             "צירוף קובץ (לא חובה)"
           )}
         </span>
-        {/* Visually hidden; opened only after the user acknowledges the warning dialog. */}
+        {/* Visually hidden; opened by the upload button below. */}
         <input
           ref={fileRef}
           id="attachment"
@@ -330,15 +329,12 @@ export function TicketForm({ floors, moveApprover }: { floors: string[]; moveApp
             >
               הסרה
             </button>
-            <span className="w-full text-xs font-semibold text-red-700">
-              ⚠️ נא לא להעלות צילומים מסווגים – בלי מסמכים או מידע רגיש ברקע, כולל כתובות IP או נתיבי רשת
-            </span>
           </div>
         ) : (
           <button
             type="button"
             className="flex w-full flex-col items-center gap-1 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 px-4 py-4 text-sm text-slate-600 transition hover:border-violet-400 hover:bg-violet-50/50"
-            onClick={() => warnRef.current?.showModal()}
+            onClick={() => fileRef.current?.click()}
           >
             <span className="text-xl">📎</span>
             <span className="font-semibold text-slate-700">העלאת קובץ</span>
@@ -346,36 +342,6 @@ export function TicketForm({ floors, moveApprover }: { floors: string[]; moveApp
           </button>
         )}
         {e.attachment && <p className="mt-1 text-xs text-red-600">{e.attachment}</p>}
-
-        <dialog
-          ref={warnRef}
-          aria-labelledby="warn-title"
-          className="m-auto w-[min(92vw,26rem)] rounded-3xl p-0 shadow-2xl backdrop:bg-slate-900/50 backdrop:backdrop-blur-sm"
-        >
-          <div className="space-y-4 p-6 text-center" dir="rtl">
-            <p className="text-4xl">⚠️</p>
-            <h2 id="warn-title" className="text-lg font-bold text-red-700">נא לא להעלות צילומים מסווגים</h2>
-            <p className="rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-800">
-              בלי מסמכים או מידע רגיש ברקע, כולל כתובות IP או נתיבי רשת
-            </p>
-            <p className="text-sm text-slate-600">ודאו שהקובץ אינו מכיל מידע כזה לפני ההעלאה.</p>
-            <div className="flex justify-center gap-3">
-              <button
-                type="button"
-                className="btn"
-                onClick={() => {
-                  warnRef.current?.close();
-                  fileRef.current?.click();
-                }}
-              >
-                הבנתי, בחירת קובץ
-              </button>
-              <button type="button" className="btn-secondary" onClick={() => warnRef.current?.close()}>
-                ביטול
-              </button>
-            </div>
-          </div>
-        </dialog>
       </div>
 
       <dialog

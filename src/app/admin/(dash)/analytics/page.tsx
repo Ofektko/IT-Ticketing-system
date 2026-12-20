@@ -126,9 +126,9 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/admin/
     supabase.rpc("analytics_critical", { p_from: from, p_to: to, p_team: team || null }),
   ]);
   const crit = critRaw as { opened: number; resolved: number; cancelled: number } | null;
-  /** "X קריטיות · Y רגילות" under a combined count. */
-  const split = (critical: number | undefined, total: number) =>
-    critical == null ? undefined : `${critical.toLocaleString("he-IL")} קריטיות · ${(total - critical).toLocaleString("he-IL")} רגילות`;
+  /** "X משביתות" under a combined count. */
+  const split = (critical: number | undefined) =>
+    critical == null ? undefined : `${critical.toLocaleString("he-IL")} משביתות`;
   const sla = slaRaw as Sla | null;
   const slaPct = sla ? slaPercent(sla.met, sla.n) : null;
   const drillData = drillRaw as { count: number; list: DrillRow[] } | null;
@@ -204,9 +204,9 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/admin/
       ) : (
         <>
           <section className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-8">
-            <Tile label="פניות שנפתחו" value={a.opened.toLocaleString("he-IL")} sub={split(crit?.opened, a.opened)} href={drill("opened")} active={isOn("opened")} />
-            <Tile label="טופלו" value={a.resolved.toLocaleString("he-IL")} sub={split(crit?.resolved, a.resolved)} href={drill("resolved")} active={isOn("resolved")} />
-            <Tile label="בוטלו" value={a.cancelled.toLocaleString("he-IL")} sub={split(crit?.cancelled, a.cancelled)} href={drill("cancelled")} active={isOn("cancelled")} />
+            <Tile label="פניות שנפתחו" value={a.opened.toLocaleString("he-IL")} sub={split(crit?.opened)} href={drill("opened")} active={isOn("opened")} />
+            <Tile label="טופלו" value={a.resolved.toLocaleString("he-IL")} sub={split(crit?.resolved)} href={drill("resolved")} active={isOn("resolved")} />
+            <Tile label="בוטלו" value={a.cancelled.toLocaleString("he-IL")} sub={split(crit?.cancelled)} href={drill("cancelled")} active={isOn("cancelled")} />
             <Tile
               label="זמן טיפול ממוצע"
               value={formatWorkHours(a.handling.avg)}
@@ -392,12 +392,7 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/admin/
           <ReopenList reopens={a.reopens} teamNames={Object.fromEntries((teams ?? []).map((t) => [t.slug, t.name]))} />
 
           <p className="text-xs text-slate-500">
-            <b>כל הזמנים מחושבים לפי SLA:</b> רק שעות עבודה (א׳–ה׳, 9:00–17:00), בלי שישי-שבת, ובלי הזמן שבו הפנייה
-            הייתה בסטטוס &quot;ממתינה לתגובת לקוח&quot;. יום עבודה = 8 שעות. חגים לא מנוכים.
-            זמן טיפול = מהרגע שהפנייה נלקחה לטיפול (יצאה מ&quot;חדשה&quot; או שויך גורם מטפל) ועד הסגירה.
-            ממוצעי הזמנים מחושבים על פניות שטופלו בלבד; פניות שבוטלו נספרות בנפרד.
-            החציון = הזמן שחצי מהפניות טופלו מהר ממנו – לא מושפע מפנייה חריגה אחת.
-            פתיחה מחדש נספרת לפי תאריך הפתיחה מחדש, ומשויכת לגורם המטפל ולצוות שסגרו את הפנייה.
+            כל הזמנים בשעות עבודה בלבד. ממוצעי הזמנים מחושבים על פניות שטופלו; פניות שבוטלו נספרות בנפרד. אופן החישוב והיעדים – במסך ההגדרות.
           </p>
         </>
       )}

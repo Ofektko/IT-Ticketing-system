@@ -24,14 +24,6 @@ export default async function Home() {
         </header>
 
         <div className="card p-5 sm:p-8">
-          <div
-            role="note"
-            className="mb-6 flex items-center gap-3 rounded-2xl bg-orange-50 px-4 py-3 font-semibold text-orange-800 ring-1 ring-orange-200"
-          >
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-orange-100 text-lg">⚠️</span>
-            חל איסור לשתף מידע מסווג בדף זה
-          </div>
-
           <TicketForm floors={ORG.floors} moveApprover={moveApprover} />
         </div>
 
