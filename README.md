@@ -8,7 +8,30 @@ A free-to-run IT service desk for an organization of ~600 employees with an IT d
 It replaces a Google Form + spreadsheet workflow with a real ticket lifecycle:
 **intake → automatic routing → triage & assignment → transfer between teams → resolution or cancellation → requester feedback.**
 
-![Team queue](docs/screenshots/dashboard.png)
+![Technician queue: critical tickets in red, past-target ones in bright red](docs/screenshots/tech-queue.png)
+
+**בקצרה:** טופס פנייה ציבורי בעברית → ניתוב אוטומטי לצוות → תור טכנאים עם SLA בשעות עבודה וסימון תקלות משביתות → סגירה, עדכון במייל ודירוג של הפונה → לוח נתונים למנהלים.
+**Stack:** Next.js 16 · Supabase (Postgres + RLS) · Tailwind 4 · Vercel · GitHub Actions CI · Playwright · $0/month.
+
+## Screenshots
+
+> All screenshots use **fictional demo data** on a local stack (`npm run screenshots`). No production or organization data.
+
+| Public request form | Mobile | Upload warning |
+|---|---|---|
+| ![Request form](docs/screenshots/request-form.png) | ![Request form on a phone](docs/screenshots/request-form-mobile.png) | ![Classified-upload warning](docs/screenshots/upload-warning.png) |
+
+| Manager view: all teams + KPI tiles | Ticket page: SLA alert, timeline, transfer |
+|---|---|
+| ![Manager queue](docs/screenshots/manager-queue.png) | ![Ticket page](docs/screenshots/ticket.png) |
+
+| Analytics (managers only) | Users & teams |
+|---|---|
+| ![Analytics](docs/screenshots/analytics.png) | ![Users and teams](docs/screenshots/staff.png) |
+
+| Settings: SLA targets, quota, e-mail test | Requester tracking page | Dark mode |
+|---|---|---|
+| ![Settings](docs/screenshots/settings.png) | ![Tracking page](docs/screenshots/tracking.png) | ![Dark mode](docs/screenshots/dark-queue.png) |
 
 ## Features
 
@@ -37,10 +60,6 @@ It replaces a Google Form + spreadsheet workflow with a real ticket lifecycle:
 | **Users & teams** screen: create / deactivate logins, roles, teams, alert mailboxes, routing | – | ✓ |
 
 Ratings live in a separate `ticket_feedback` table whose RLS policy allows **managers only**. Technicians get zero rows even when they call the API directly, and they can't promote themselves to manager.
-
-| Request form | Upload warning | Ticket handling | Requester page and rating |
-|---|---|---|---|
-| ![Form](docs/screenshots/request-form.png) | ![Warning](docs/screenshots/upload-warning.png) | ![Ticket](docs/screenshots/ticket.png) | ![Tracking](docs/screenshots/tracking.png) |
 
 ## Tech stack
 
@@ -111,6 +130,10 @@ npm run seed                # test logins + handlers + sample tickets (local URL
 `bolt@test.local` and `cliff@test.local` (team technicians), all with the password `Local-test-pass-1`
 (override with `SEED_PASSWORD`). It is safe to run again and refuses to run against a non-local database.
 
+To regenerate the README screenshots: `npm run build && npm start`, then `npm run screenshots` in another terminal.
+It loads fictional demo tickets ([`scripts/demo/demo-data.sql`](scripts/demo/demo-data.sql), **replaces all local tickets**),
+refuses anything but a local stack, and writes `docs/screenshots/*.png` with Playwright.
+
 ## Tests & CI
 
 | Command | What it checks |
@@ -169,4 +192,5 @@ src/
   proxy.ts                                  # guards /admin/*
 supabase/migrations/                        # schema, routing, RLS, triggers, storage
 scripts/add-technician.mjs                  # bootstrap the first manager (CLI)
+scripts/demo/                               # fictional demo data + README screenshot generator
 ```
