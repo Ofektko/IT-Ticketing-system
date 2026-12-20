@@ -9,7 +9,7 @@ The owner is an Information Systems student; this repo is also a portfolio piece
 ## How to work with the owner
 - Reply **in Hebrew**, concise and professional; expand only when asked. Suggest improvements proactively.
 - Verify before claiming: run the app, test end to end, show screenshots for visual changes.
-- Ask before outward/irreversible actions (prod data changes, env/config changes on Vercel, force pushes). Regular commits + push to `main` for requested work are fine.
+- Applying a reviewed migration to prod (Workflow step 4) is part of requested work. Ask first before changing or deleting prod rows directly, changing Vercel env/config, or force-pushing. Regular commits + push to `main` for requested work are fine.
 
 ## Never commit
 - Org-specific data: unit/building names, floor list, people's names, phone numbers, the shared mailbox, network names. These live in Vercel env vars (`ORG_*`) or DB tables (`org_settings`, `teams`, `handlers`).
@@ -35,7 +35,7 @@ The owner is an Information Systems student; this repo is also a portfolio piece
 - Rate limit: `RATE_LIMIT_MAX` = 30 per 10 min per IP (owner's decision).
 
 ## Workflow
-1. Local stack: `dockerd &` if needed, `npx supabase start` (psql: `postgresql://postgres:postgres@127.0.0.1:54322/postgres`, Mailpit :54324). Test users `mgr@test.local` / `shared@test.local`.
+1. Local stack: `dockerd &` if needed, `npx supabase start` (psql: `postgresql://postgres:postgres@127.0.0.1:54322/postgres`, Mailpit :54324). A fresh local DB has no staff users; create the test logins with `npm run add-tech -- mgr@test.local <password> "Test manager" - manager` and `npm run add-tech -- shared@test.local <password> "Shared login" -` (needs `.env.local`).
 2. New migration in `supabase/migrations/`, apply locally with psql. `npx tsc --noEmit`, `npm run build`, restart `npm start` (kill `next-server` first – stale builds cause false failures).
 3. Test with Playwright (Chromium is pre-installed); wait for `tbody tr td` / real content, not the loading skeleton.
 4. Prod: apply the migration through the Supabase Management API (`/v1/projects/<ref>/database/query`), then commit + push to `main`. Vercel auto-deploys; if the newest deployment isn't the new commit, trigger one via the Vercel API (`v13/deployments` with `gitSource`). Confirm `READY <sha>`.
