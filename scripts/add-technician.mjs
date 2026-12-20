@@ -3,6 +3,7 @@
 //   team    = team slug (bolt | cliff), or "-" for no team (sees all teams; e.g. a shared login)
 //   manager = can see requester ratings/feedback and the analytics dashboard
 import { createClient } from "@supabase/supabase-js";
+import { upsertStaff } from "./lib/staff.mjs";
 
 const [email, password, fullName, teamArg, role = "tech"] = process.argv.slice(2);
 const USAGE = 'Usage: npm run add-tech -- <email> <password> "<full name>" <team|-> [tech|manager]';
@@ -29,22 +30,6 @@ if (!teamRow) {
   process.exit(1);
 }
 
-let userId;
-const { data: created, error } = await db.auth.admin.createUser({ email, password, email_confirm: true });
-if (error) {
-  // Already exists → look it up and update the password.
-  const { data: list } = await db.auth.admin.listUsers({ perPage: 1000 });
-  const existing = list?.users.find((u) => u.email?.toLowerCase() === email.toLowerCase());
-  if (!existing) throw error;
-  userId = existing.id;
-  await db.auth.admin.updateUserById(userId, { password });
-} else {
-  userId = created.user.id;
-}
-
-const { error: upsertErr } = await db
-  .from("technicians")
-  .upsert({ id: userId, email: email.toLowerCase(), full_name: fullName, team, role, active: true });
-if (upsertErr) throw upsertErr;
+await upsertStaff(db, { email, password, fullName, team, role });
 
 console.log(`✓ Staff ready: ${fullName} <${email}> – team ${team ?? "(none)"} (${role})`);

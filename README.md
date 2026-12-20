@@ -1,5 +1,7 @@
 # IT Ticketing System
 
+[![CI](https://github.com/Ofektko/IT-Ticketing-system/actions/workflows/ci.yml/badge.svg)](https://github.com/Ofektko/IT-Ticketing-system/actions/workflows/ci.yml)
+
 > מערכת לניהול פניות IT: עובדים פותחים פנייה בטופס פשוט (בלי הזדהות), הפנייה מנותבת אוטומטית לצוות המתאים, והטכנאים מנהלים, מעבירים ומסיימים אותה מלוח בקרה מאובטח. הפונה מקבל עדכונים במייל.
 
 A free-to-run IT service desk for an organization of ~600 employees with an IT department split into **two teams**.
@@ -30,7 +32,7 @@ It replaces a Google Form + spreadsheet workflow with a real ticket lifecycle:
 |---|---|---|
 | Team queues, handle / transfer / cancel tickets | ✓ | ✓ |
 | Requester **ratings and feedback** (ticket page, KPI, export) | – | ✓ |
-| Analytics dashboard (roadmap) | – | ✓ |
+| Analytics dashboard | – | ✓ |
 
 Ratings live in a separate `ticket_feedback` table whose RLS policy allows **managers only**. Technicians get zero rows even when they call the API directly, and they can't promote themselves to manager.
 
@@ -94,6 +96,36 @@ npm run add-tech -- tech@example.com 'StrongPassw0rd!' "Tech Name" bolt         
 npm run dev                 # http://localhost:3000  ·  dashboard: /admin
 ```
 
+Shortcut for a ready-made local environment with test data:
+
+```bash
+npm run db:start
+npm run env:local           # writes .env.local from the local stack (mail → Mailpit)
+npm run seed                # test logins + handlers + sample tickets (local URL only)
+```
+
+`npm run seed` creates `mgr@test.local` (manager), `shared@test.local` (shared technicians login),
+`bolt@test.local` and `cliff@test.local` (team technicians), all with the password `Local-test-pass-1`
+(override with `SEED_PASSWORD`). It is safe to run again and refuses to run against a non-local database.
+
+## Tests & CI
+
+| Command | What it checks |
+|---|---|
+| `npm run typecheck` | Generates Next.js route types, then `tsc` (strict) |
+| `npm run lint` | ESLint, zero warnings allowed |
+| `npm run test:unit` | Pure logic in `src/lib`: form validation, per-type fields, work-stopping detection, durations |
+| `npm run test:e2e` | Playwright against the local stack: request form → tracking page → e-mail, staff login and roles, closing/cancelling a ticket, RLS (public key, ratings, self-promotion), health and cron endpoints |
+
+End-to-end tests need the local stack, `npm run env:local`, `npm run seed` and `npm run build`; Playwright starts `npm start` itself.
+E-mails are checked in the local Mailpit trap, so no real mail is sent.
+
+GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs all of it on every push to `main` and every pull request,
+with a throwaway Supabase stack built from `supabase/migrations/`. A failed run uploads the Playwright report (traces and screenshots).
+
+Server logs are structured (`src/lib/log.ts`): one JSON line per event (`ticket.created`, `mail.failed`, `cron.maintenance`…),
+searchable in the Vercel logs, and never containing names, phones, addresses or descriptions.
+
 ## Deploy for free
 
 1. **Supabase:** create a free project.
@@ -113,9 +145,11 @@ npm run dev                 # http://localhost:3000  ·  dashboard: /admin
 
 ## Roadmap
 
-- [ ] **Analytics dashboard (managers only):** resolved tickets by request type and by technician, averages (resolution time, first response, rating), most common request types, trends over time. The schema already records everything this needs: `team`, `assigned_to`, `category`, `first_response_at`, `resolved_at`, `closed_at`, ratings in `ticket_feedback`, and transfers in `ticket_events`
-- [ ] Import historical tickets from the existing Google Forms responses (CSV)
-- [ ] SLA targets per urgency with breach highlighting
+- [x] **Analytics dashboard (managers only):** resolved tickets by request type and by technician, averages (resolution time, first response, rating), reopens, ratings and feedback, custom date ranges; every number opens the tickets behind it
+- [x] Import historical tickets from the old Google Forms / Sheets (ticket numbering continues from the sheet)
+- [x] SLA in business hours (Sun–Thu 09:00–17:00, waiting time excluded), automatic "critical" for work-stopping faults, "open over 2 working days" highlighting
+- [x] CI: typecheck, lint, unit and end-to-end tests on every push and pull request
+- [ ] SLA targets per urgency level
 - [ ] Admin screen for technicians, teams and routing (today: script + SQL)
 
 ## Project structure
@@ -132,8 +166,10 @@ src/
     supabase/{server,admin,proxy}.ts        # RLS client, server-only privileged client, session refresh
     auth.ts                                 # data access layer: requireStaff()
     mail.ts, notifications.ts               # SMTP transport, HTML e-mail templates, who gets what
-    org.ts, constants.ts, validation.ts, rate-limit.ts
+    org.ts, constants.ts, validation.ts, rate-limit.ts, log.ts
   proxy.ts                                  # guards /admin/*
 supabase/migrations/                        # schema, routing, RLS, triggers, storage
-scripts/add-technician.mjs
+scripts/add-technician.mjs, seed-local.mjs, local-env.mjs
+tests/unit/                                 # logic tests (Playwright runner, no browser)
+tests/e2e/                                  # browser + API tests against the local stack
 ```

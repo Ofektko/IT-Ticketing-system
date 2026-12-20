@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendMail } from "@/lib/mail";
+import { log } from "@/lib/log";
 
 /**
  * Daily housekeeping, called by Vercel Cron (see vercel.json). It keeps the
@@ -32,12 +33,18 @@ export async function GET(request: Request) {
     .not("closed_at", "is", null)
     .lt("closed_at", cutoff)
     .limit(200);
-  if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
+  if (error) {
+    log.error("cron.select_failed", { error });
+    return Response.json({ ok: false, error: error.message }, { status: 500 });
+  }
 
   let purged = 0;
   if (old?.length) {
     const { error: rmError } = await db.storage.from("attachments").remove(old.map((t) => t.attachment_path!));
-    if (rmError) return Response.json({ ok: false, error: rmError.message }, { status: 500 });
+    if (rmError) {
+      log.error("cron.storage_remove_failed", { error: rmError });
+      return Response.json({ ok: false, error: rmError.message }, { status: 500 });
+    }
     const ids = old.map((t) => t.id);
     await db.from("tickets").update({ attachment_path: null }).in("id", ids);
     await db.from("ticket_events").insert(
@@ -54,6 +61,7 @@ export async function GET(request: Request) {
   await db.from("submission_log").delete().lt("created_at", dayAgo);
 
   const alerts = await healthAlerts(db);
+  log.info("cron.maintenance", { purged, retentionDays: days, alerts: alerts.length });
   return Response.json({ ok: true, purged, retentionDays: days, alerts: alerts.length });
 }
 
@@ -65,6 +73,7 @@ async function healthAlerts(db: ReturnType<typeof createAdminClient>) {
   const { data, error } = await db.rpc("system_health");
   const alerts: string[] = [];
   if (error || !data) {
+    log.error("cron.system_health_failed", { error });
     alerts.push("בדיקת התקינות היומית לא הצליחה לרוץ מול מסד הנתונים.");
   } else {
     const h = data as { db_bytes: number; storage_bytes: number; email_failures_24h: number; overdue_open: number; new_unassigned_24h: number };

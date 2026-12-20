@@ -2,6 +2,7 @@ import "server-only";
 import nodemailer, { type Transporter } from "nodemailer";
 import { ORG } from "./org";
 import { categoryLabel } from "./constants";
+import { log } from "./log";
 
 /**
  * Plain SMTP: works with any mailbox (a dedicated Gmail account with an App
@@ -27,7 +28,7 @@ function getTransport() {
 export async function sendMail(to: string, subject: string, html: string, text: string) {
   const t = getTransport();
   if (!t) {
-    console.info(`[mail skipped – SMTP not configured] to=${to} subject=${subject}`);
+    log.info("mail.skipped", { reason: "SMTP not configured", subject });
     return { ok: true as const, skipped: true };
   }
   try {
@@ -40,7 +41,8 @@ export async function sendMail(to: string, subject: string, html: string, text: 
     });
     return { ok: true as const, skipped: false };
   } catch (err) {
-    console.error("mail failed", err);
+    // No recipient address in the log; the ticket timeline records who it was for.
+    log.error("mail.failed", { subject, error: err });
     return { ok: false as const, error: err instanceof Error ? err.message : String(err) };
   }
 }
