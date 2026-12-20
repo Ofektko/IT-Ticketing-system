@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireStaff } from "@/lib/auth";
 import { handlerNameSchema, moveApproverSchema, slaTargetsSchema, teamContactSchema, testEmailSchema } from "@/lib/validation";
 import { log } from "@/lib/log";
+import { SLA_CLASS_ROW, type SlaClass } from "@/lib/sla";
 import { sendMail } from "@/lib/mail";
 
 const back = (err?: string, ok?: string) =>
@@ -86,7 +87,7 @@ export async function updateMoveApprover(formData: FormData) {
   back(undefined, "פרטי הגורם המאשר נשמרו");
 }
 
-/** SLA target (working hours) per urgency – drives "overdue" in the queue, the dashboard and analytics. */
+/** SLA targets (working hours) for work-stopping and routine tickets – drives "overdue" in the queue, the dashboard and analytics. */
 export async function updateSlaTargets(formData: FormData) {
   await requireManager();
   const parsed = slaTargetsSchema.safeParse(Object.fromEntries(formData));
@@ -95,8 +96,8 @@ export async function updateSlaTargets(formData: FormData) {
   const supabase = await createClient();
   const updated_at = new Date().toISOString();
   const results = await Promise.all(
-    Object.entries(parsed.data).map(([urgency, hours]) =>
-      supabase.from("sla_targets").update({ hours, updated_at }).eq("urgency", urgency).select("urgency"),
+    Object.entries(parsed.data).map(([cls, hours]) =>
+      supabase.from("sla_targets").update({ hours, updated_at }).eq("urgency", SLA_CLASS_ROW[cls as SlaClass]).select("urgency"),
     ),
   );
   if (results.some((r) => r.error || !r.data?.length)) {

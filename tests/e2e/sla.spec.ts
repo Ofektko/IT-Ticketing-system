@@ -1,7 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { admin, anon, authFile, createTicket, signedIn, uniq, USERS } from "./helpers";
 
-// Each test uses its own urgency, so the Settings test (low) never races the others.
 /** 30 calendar days back = ~20 working days: past every SLA target. */
 const MONTH_AGO = new Date(Date.now() - 30 * 86_400_000).toISOString();
 
@@ -12,18 +11,22 @@ async function slaOf(id: number) {
   return data as { overdue: boolean; sla_age: number; sla_target: number };
 }
 
-test.describe("SLA targets by urgency", () => {
+test.describe("SLA targets (work-stopping / routine)", () => {
+  // The Settings test changes a global target: run this file's tests one after another.
+  test.describe.configure({ mode: "serial" });
   test.use({ storageState: authFile("manager") });
 
-  test("the target follows urgency: critical 4 working hours, the rest 16", async () => {
+  test("critical tickets get 4 working hours, every other urgency 16", async () => {
     const fresh = await createTicket({ urgency: "critical" });
     expect(await slaOf(fresh.id)).toMatchObject({ overdue: false, sla_target: 4 });
 
     const oldCritical = await createTicket({ urgency: "critical", created_at: MONTH_AGO });
     expect(await slaOf(oldCritical.id)).toMatchObject({ overdue: true, sla_target: 4 });
 
-    const oldHigh = await createTicket({ urgency: "high", created_at: MONTH_AGO });
-    expect(await slaOf(oldHigh.id)).toMatchObject({ overdue: true, sla_target: 16 });
+    for (const urgency of ["high", "normal", "low"]) {
+      const old = await createTicket({ urgency, created_at: MONTH_AGO });
+      expect(await slaOf(old.id)).toMatchObject({ overdue: true, sla_target: 16 });
+    }
 
     // Waiting for the customer stops the clock: never "overdue".
     const waiting = await createTicket({ urgency: "critical", created_at: MONTH_AGO });
@@ -38,18 +41,20 @@ test.describe("SLA targets by urgency", () => {
     await createTicket({ requester_name: name, urgency: "normal", created_at: MONTH_AGO });
     await page.goto(`/admin?team=all&q=${encodeURIComponent(name)}`);
     const row = page.locator("tbody tr").filter({ hasText: name });
-    await expect(row.getByText("⏰ חריגת SLA")).toBeVisible();
-    await expect(page.getByText("קריטית 4 ש' · שאר 16 ש'")).toBeVisible();
+    await expect(row.getByText("⏰ נדרש טיפול בדחיפות")).toBeVisible();
+    await expect(page.getByText("משביתה 4 ש' · שגרתית 16 ש'")).toBeVisible();
   });
 
   test("a manager edits the targets in Settings; technicians can't", async ({ page }) => {
     await page.goto("/admin/handlers");
-    await page.getByLabel("נמוכה", { exact: true }).fill("20");
-    await page.getByLabel("נמוכה", { exact: true }).locator("xpath=ancestor::form").getByRole("button", { name: "שמירה" }).click();
+    await page.getByLabel("שגרתית", { exact: true }).fill("20");
+    await page.getByLabel("שגרתית", { exact: true }).locator("xpath=ancestor::form").getByRole("button", { name: "שמירה" }).click();
     await expect(page.getByText("יעדי ה-SLA נשמרו")).toBeVisible();
-    const { data } = await admin().from("sla_targets").select("hours").eq("urgency", "low").single();
-    expect(Number(data?.hours)).toBe(20);
-    await admin().from("sla_targets").update({ hours: 16 }).eq("urgency", "low"); // restore the default
+    const { data } = await admin().from("sla_targets").select("urgency, hours").order("urgency");
+    expect(data?.map((r) => [r.urgency, Number(r.hours)])).toEqual([["normal", 20], ["critical", 4]]);
+    const t = await createTicket({ urgency: "low" });
+    expect((await slaOf(t.id)).sla_target).toBe(20); // routine covers every non-critical urgency
+    await admin().from("sla_targets").update({ hours: 16 }).eq("urgency", "normal"); // restore the default
 
     const tech = await signedIn(USERS.bolt);
     const { data: changed } = await tech.from("sla_targets").update({ hours: 1 }).eq("urgency", "normal").select();
