@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { sendMail } from "@/lib/mail";
 
 /**
  * Daily housekeeping, called by Vercel Cron (see vercel.json). It keeps the
@@ -9,6 +10,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
  *  2. Trims the rate-limit log (only the last few minutes are ever needed).
  *  3. Being a daily database query, it also stops the free project from pausing
  *     after a week without traffic (e.g. during holidays).
+ *  4. Health check: if something needs attention (e-mails failing, free-plan space
+ *     running out, tickets piling up), the managers get ONE short e-mail. Silence = all good.
  */
 export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET;
@@ -50,5 +53,40 @@ export async function GET(request: Request) {
   const dayAgo = new Date(Date.now() - 86_400_000).toISOString();
   await db.from("submission_log").delete().lt("created_at", dayAgo);
 
-  return Response.json({ ok: true, purged, retentionDays: days });
+  const alerts = await healthAlerts(db);
+  return Response.json({ ok: true, purged, retentionDays: days, alerts: alerts.length });
+}
+
+const MB = 1024 * 1024;
+/** Free-plan limits (Supabase): 500 MB database, 1 GB file storage. Warn at 80%. */
+const LIMITS = { db: 500 * MB, storage: 1024 * MB };
+
+async function healthAlerts(db: ReturnType<typeof createAdminClient>) {
+  const { data, error } = await db.rpc("system_health");
+  const alerts: string[] = [];
+  if (error || !data) {
+    alerts.push("בדיקת התקינות היומית לא הצליחה לרוץ מול מסד הנתונים.");
+  } else {
+    const h = data as { db_bytes: number; storage_bytes: number; email_failures_24h: number; overdue_open: number; new_unassigned_24h: number };
+    if (h.email_failures_24h > 0)
+      alerts.push(`${h.email_failures_24h} מיילים לא נשלחו ב-24 השעות האחרונות. כדאי לבדוק את "בדיקת שליחת מיילים" בהגדרות (ייתכן שסיסמת האפליקציה של Gmail בוטלה).`);
+    if (h.db_bytes > LIMITS.db * 0.8)
+      alerts.push(`מסד הנתונים תפוס ${Math.round(h.db_bytes / MB)}MB מתוך 500MB של התוכנית החינמית.`);
+    if (h.storage_bytes > LIMITS.storage * 0.8)
+      alerts.push(`אחסון הקבצים תפוס ${Math.round(h.storage_bytes / MB)}MB מתוך 1GB של התוכנית החינמית.`);
+    if (h.new_unassigned_24h >= 5)
+      alerts.push(`${h.new_unassigned_24h} פניות חדשות ממתינות יותר מיממה בלי שאף אחד לקח אותן.`);
+    if (h.overdue_open >= 10)
+      alerts.push(`${h.overdue_open} פניות פתוחות מעל יומיים (שעות עבודה).`);
+  }
+  if (!alerts.length) return alerts;
+
+  const { data: managers } = await db.from("technicians").select("email").eq("role", "manager").eq("active", true);
+  const site = process.env.NEXT_PUBLIC_SITE_URL ?? "";
+  const text = `בדיקת התקינות היומית של מערכת הפניות מצאה:\n\n- ${alerts.join("\n- ")}\n\n${site}/admin`;
+  const html = `<div dir="rtl" style="font-family:Arial,sans-serif;line-height:1.7"><p><b>בדיקת התקינות היומית של מערכת הפניות מצאה:</b></p><ul>${alerts
+    .map((a) => `<li>${a.replace(/[<>&]/g, "")}</li>`)
+    .join("")}</ul><p><a href="${site}/admin">כניסה למערכת</a></p></div>`;
+  await Promise.all((managers ?? []).map((m) => sendMail(m.email, "⚠️ מערכת הפניות: נדרשת תשומת לב", html, text)));
+  return alerts;
 }

@@ -143,7 +143,10 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/admin/
             {allTime && "כל הזמנים · "}{formatDay(from)} – {formatDay(to)} · {teamName ? `צוות ${teamName}` : "כל הצוותים"}
           </p>
         </div>
-        <span className="badge bg-amber-100 text-amber-800">מנהלים בלבד</span>
+        <div className="flex items-center gap-2">
+          <a href="/admin/export" className="btn-secondary py-1.5 text-sm" title="כל הפניות, כולל דירוגים, בקובץ שנפתח באקסל – משמש גם כגיבוי">⬇️ ייצוא לאקסל (גיבוי)</a>
+          <span className="badge bg-amber-100 text-amber-800">מנהלים בלבד</span>
+        </div>
       </div>
 
       {/* Filters: one row above everything they control */}

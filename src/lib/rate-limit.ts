@@ -21,7 +21,8 @@ export async function checkAndRecord(db: SupabaseClient, ipHash: string) {
     .from("submission_log")
     .select("id", { count: "exact", head: true })
     .eq("ip_hash", ipHash)
-    .gte("created_at", since);
+    .gte("created_at", since)
+    .retry(false); // fail fast during an outage (the caller lets the request through)
 
   if (error) throw error;
   if ((count ?? 0) >= RATE_LIMIT.max) return false;

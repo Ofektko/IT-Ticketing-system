@@ -64,7 +64,8 @@ export async function submitTicket(_prev: SubmitState, formData: FormData): Prom
 
   const db = createAdminClient();
 
-  const allowed = await checkAndRecord(db, await clientIpHash());
+  // If the anti-spam check itself can't reach the database, don't block a real user on it.
+  const allowed = await checkAndRecord(db, await clientIpHash()).catch(() => true);
   if (!allowed) {
     return {
       values: raw,
@@ -102,7 +103,8 @@ export async function submitTicket(_prev: SubmitState, formData: FormData): Prom
 
   if (error || !ticket) {
     console.error("insert failed", error);
-    return { values: raw, message: "אירעה שגיאה בשמירת הפנייה. נסו שוב בעוד רגע." };
+    // Everything the user typed stays in the form; say plainly what to do.
+    return { values: raw, message: "המערכת לא זמינה כרגע והפנייה לא נשמרה. הפרטים שמילאת נשארו בטופס – נסו לשלוח שוב בעוד כמה דקות. בתקלה דחופה פנו טלפונית לצוות ה-IT." };
   }
 
   if (isMove) {
