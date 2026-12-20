@@ -113,7 +113,7 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/admin/
   const { data: first } = await supabase.from("tickets").select("created_at").order("created_at").limit(1).maybeSingle();
   const firstDay = first ? dayIL(first.created_at) : todayIL();
   const allTime = from === (firstDay < todayIL() ? firstDay : todayIL()) && to === todayIL();
-  const [{ data: teams }, { data: raw, error }, { data: drillRaw }, { data: slaRaw }] = await Promise.all([
+  const [{ data: teams }, { data: raw, error }, { data: drillRaw }, { data: slaRaw }, { data: critRaw }] = await Promise.all([
     supabase.from("teams").select("slug, name").order("slug"),
     supabase.rpc("analytics", { p_from: from, p_to: to, p_team: team || null }),
     view
@@ -123,7 +123,12 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/admin/
         })
       : Promise.resolve({ data: null }),
     supabase.rpc("analytics_sla", { p_from: from, p_to: to, p_team: team || null }),
+    supabase.rpc("analytics_critical", { p_from: from, p_to: to, p_team: team || null }),
   ]);
+  const crit = critRaw as { opened: number; resolved: number; cancelled: number } | null;
+  /** "X קריטיות · Y רגילות" under a combined count. */
+  const split = (critical: number | undefined, total: number) =>
+    critical == null ? undefined : `${critical.toLocaleString("he-IL")} קריטיות · ${(total - critical).toLocaleString("he-IL")} רגילות`;
   const sla = slaRaw as Sla | null;
   const slaPct = sla ? slaPercent(sla.met, sla.n) : null;
   const drillData = drillRaw as { count: number; list: DrillRow[] } | null;
@@ -199,9 +204,9 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/admin/
       ) : (
         <>
           <section className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-8">
-            <Tile label="פניות שנפתחו" value={a.opened.toLocaleString("he-IL")} href={drill("opened")} active={isOn("opened")} />
-            <Tile label="טופלו" value={a.resolved.toLocaleString("he-IL")} href={drill("resolved")} active={isOn("resolved")} />
-            <Tile label="בוטלו" value={a.cancelled.toLocaleString("he-IL")} href={drill("cancelled")} active={isOn("cancelled")} />
+            <Tile label="פניות שנפתחו" value={a.opened.toLocaleString("he-IL")} sub={split(crit?.opened, a.opened)} href={drill("opened")} active={isOn("opened")} />
+            <Tile label="טופלו" value={a.resolved.toLocaleString("he-IL")} sub={split(crit?.resolved, a.resolved)} href={drill("resolved")} active={isOn("resolved")} />
+            <Tile label="בוטלו" value={a.cancelled.toLocaleString("he-IL")} sub={split(crit?.cancelled, a.cancelled)} href={drill("cancelled")} active={isOn("cancelled")} />
             <Tile
               label="זמן טיפול ממוצע"
               value={formatWorkHours(a.handling.avg)}

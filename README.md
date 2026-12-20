@@ -25,6 +25,7 @@ It replaces a Google Form + spreadsheet workflow with a real ticket lifecycle:
 - **Cancel** with a **mandatory reason**, which is e-mailed to the requester
 - Status, urgency (set by IT during triage) and assignee (limited to the handling team), plus internal notes vs. public replies
 - Full audit timeline and KPI cards per team: open, unhandled, critical, today, resolved in the last 7 days, average resolution time, average rating
+- Critical vs. regular: every count tile (dashboard and analytics) shows its critical / regular split next to the combined total; the queue paints critical tickets red, critical tickets past their SLA target (4 working hours) bright red and sorts them first, and regular tickets past target orange
 - Excel-compatible CSV export
 
 ### Roles
@@ -146,6 +147,7 @@ searchable in the Vercel logs, and never containing names, phones, addresses or 
 - [x] Import historical tickets from the existing Google Forms responses
 - [x] SLA in business hours with overdue highlighting
 - [x] SLA targets by urgency (configurable), breach and near-breach marks, SLA compliance in analytics
+- [x] Critical / regular split of all counts; red and bright-red queue rows for critical tickets
 - [x] Admin screen for logins, teams and routing (`/admin/staff`)
 
 ## Project structure
