@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { makeTicketSchema, fieldErrors } from "@/lib/validation";
+import { makeTicketSchema, fieldErrors, slaTargetsSchema } from "@/lib/validation";
 import { NO_DESCRIPTION, parseDetails } from "@/lib/details";
 
 const schema = makeTicketSchema(["1", "2"]);
@@ -62,4 +62,13 @@ test("parseDetails for several computers on the same network", () => {
 
 test("types without extra fields store no details", () => {
   expect(parseDetails("printer", {})).toEqual({ details: null, errors: {} });
+});
+
+test("slaTargetsSchema: two classes in working hours, half-hour steps", () => {
+  const ok = slaTargetsSchema.safeParse({ critical: "4", routine: "16.5" });
+  expect(ok.success && ok.data).toEqual({ critical: 4, routine: 16.5 });
+  expect(slaTargetsSchema.safeParse({ critical: "0", routine: "16" }).success).toBe(false);
+  expect(slaTargetsSchema.safeParse({ critical: "4.2", routine: "16" }).success).toBe(false);
+  expect(slaTargetsSchema.safeParse({ critical: "4", routine: "999" }).success).toBe(false);
+  expect(slaTargetsSchema.safeParse({ critical: "4" }).success).toBe(false);
 });
