@@ -2,9 +2,9 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireStaff } from "@/lib/auth";
-import { categoryLabel, formatDate, STATUSES, STATUS_STYLE, URGENCY_SHORT, type Status, type Urgency } from "@/lib/constants";
+import { categoryLabel, formatDate, STATUSES, STATUS_STYLE, type Status, type Urgency } from "@/lib/constants";
 import { formatDay, formatHours, formatWorkHours, todayIL } from "@/lib/duration";
-import { slaPercent } from "@/lib/sla";
+import { SLA_CLASSES, slaClass, slaPercent, type SlaClass } from "@/lib/sla";
 
 export const metadata = { title: "ניתוח נתונים" };
 
@@ -36,7 +36,7 @@ type Reopen = {
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 const VIEWS = ["opened", "resolved", "cancelled", "handling", "total", "breached", "handler", "unassigned"] as const;
-type Sla = { n: number; met: number; by_urgency: { urgency: Urgency; target: number; n: number; met: number }[] };
+type Sla = { n: number; met: number; by_class: { class: SlaClass; target: number; n: number; met: number }[] };
 type View = (typeof VIEWS)[number];
 type DrillRow = {
   id: number; category: string; category_other: string | null; requester_name: string; status: Status;
@@ -68,7 +68,7 @@ function drillTitle(view: View, a: Analytics, x: { handler?: string; category?: 
     case "breached":
       return {
         title: "חריגות SLA – פניות שטופלו אחרי היעד",
-        how: `${x.sla ? x.sla.n - x.sla.met : 0} מתוך ${x.sla?.n ?? 0} פניות שטופלו בטווח נסגרו אחרי יעד ה-SLA של הדחיפות שלהן (זמן כולל מהפתיחה, בשעות עבודה). ממוין לפי גודל החריגה.`,
+        how: `${x.sla ? x.sla.n - x.sla.met : 0} מתוך ${x.sla?.n ?? 0} פניות שטופלו בטווח נסגרו אחרי יעד ה-SLA שלהן – משביתה או שגרתית (זמן כולל מהפתיחה, בשעות עבודה). ממוין לפי גודל החריגה.`,
       };
     case "handler":
       return { title: `פניות שסגר/ה ${x.handler ?? "הגורם המטפל"}`, how: "פניות שנסגרו בטווח כשהוא/היא הגורם המטפל (טופלו + בוטלו)." };
@@ -219,7 +219,7 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/admin/
             <Tile
               label="עמידה ביעד SLA"
               value={slaPct != null ? `${slaPct}%` : "—"}
-              sub={sla?.n ? `${sla.n - sla.met} חריגות מתוך ${sla.n} · ${sla.by_urgency.filter((u) => u.n).map((u) => `${URGENCY_SHORT[u.urgency]} ${slaPercent(u.met, u.n)}%`).join(" · ")}` : "אין פניות שטופלו בטווח"}
+              sub={sla?.n ? `${sla.n - sla.met} חריגות מתוך ${sla.n} · ${sla.by_class.filter((c) => c.n).map((c) => `${c.class === "critical" ? "משביתות" : "שגרתיות"} ${slaPercent(c.met, c.n)}%`).join(" · ")}` : "אין פניות שטופלו בטווח"}
               href={sla && sla.n > sla.met ? drill("breached") : undefined}
               active={isOn("breached")}
               warn={slaPct != null && slaPct < 80}
@@ -472,7 +472,7 @@ function Drill({ view, data, title, closeHref, teamNames }: {
                   {closedView && <td className="px-4 py-2 whitespace-nowrap text-slate-600">{formatDate(r.closed_at)}</td>}
                   {closedView && <td className={`px-4 py-2 whitespace-nowrap ${view === "handling" ? "font-bold" : ""}`}>{r.status === "resolved" ? formatWorkHours(r.handling_h) : "—"}</td>}
                   {closedView && <td className={`px-4 py-2 whitespace-nowrap ${view === "total" || view === "breached" ? "font-bold" : ""}`}>{r.status === "resolved" ? formatWorkHours(r.total_h) : "—"}</td>}
-                  {view === "breached" && <td className="px-4 py-2 whitespace-nowrap text-slate-600">{URGENCY_SHORT[r.urgency]} · {formatWorkHours(r.sla_target)}</td>}
+                  {view === "breached" && <td className="px-4 py-2 whitespace-nowrap text-slate-600">{SLA_CLASSES[slaClass(r.urgency)]} · {formatWorkHours(r.sla_target)}</td>}
                   {closedView && <td className="px-4 py-2 whitespace-nowrap">{r.rating ? `${r.rating} ★` : <span className="text-slate-400">—</span>}</td>}
                   {(view === "cancelled" || view === "handler" || view === "unassigned") && (
                     <td className="min-w-48 px-4 py-2 text-slate-600">{r.cancel_reason ?? ""}</td>

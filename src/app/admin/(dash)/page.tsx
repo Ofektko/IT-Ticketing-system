@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireStaff } from "@/lib/auth";
 import { ORG } from "@/lib/org";
 import { formatWorkHours } from "@/lib/duration";
-import { slaState, slaSummary } from "@/lib/sla";
+import { SLA_BREACH_LABEL, slaState, slaSummary, slaTargetsFromRows } from "@/lib/sla";
 import {
   CATEGORIES, categoryLabel, STATUSES, STATUS_BAR, STATUS_STYLE, URGENCY_SHORT, URGENCY_STYLE, OPEN_STATUSES, formatDate,
   type Status, type Urgency,
@@ -90,7 +90,7 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
     isManager ? supabase.rpc("feedback_stats", { p_team: pTeam }) : Promise.resolve({ data: null }),
     supabase.from("sla_targets").select("urgency, hours"),
   ]);
-  const slaSub = slaSummary(Object.fromEntries((slaRows ?? []).map((r) => [r.urgency, r.hours])));
+  const slaSub = slaSummary(slaTargetsFromRows(slaRows));
   if (error) throw error;
   const stats = statsRaw as Stats | null;
   const fb = fbRaw as { avg_rating: number | null; count: number } | null;
@@ -118,7 +118,7 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
   };
 
   const heading =
-    (flag === "critical" ? "פניות קריטיות – " : flag === "overdue" ? "חריגות SLA – " : "") +
+    (flag === "critical" ? "פניות קריטיות – " : flag === "overdue" ? `${SLA_BREACH_LABEL} – ` : "") +
     (created === "today" ? "נפתחו היום" :
       status === "open" ? "פניות פתוחות" : status === "closed" ? "פניות שנסגרו" :
       status in STATUSES ? `פניות – ${STATUSES[status as Status]}` : "כל הפניות") +
@@ -144,7 +144,7 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
           <Stat label="פניות פתוחות" value={stats.open} {...tile({})} />
           <Stat label="חדשות (לא טופלו)" value={stats.new} highlight={stats.new > 0} {...tile({ status: "new" })} />
           <Stat label="קריטיות פתוחות" value={stats.critical_open} danger={stats.critical_open > 0} {...tile({ flag: "critical" })} />
-          <Stat label="חריגות SLA" sub={slaSub} value={stats.overdue} danger={stats.overdue > 0} {...tile({ flag: "overdue" })} />
+          <Stat label={SLA_BREACH_LABEL} sub={slaSub} value={stats.overdue} danger={stats.overdue > 0} {...tile({ flag: "overdue" })} />
           <Stat label="נפתחו היום" value={stats.today} {...tile({ status: "all", created: "today" })} />
           <Stat label="טופלו" sub="היסטוריה – מהאחרונה" value={stats.resolved} {...tile({ status: "resolved" })} />
           {isManager && (
@@ -181,7 +181,7 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
           <Link href={href({ flag: "", created: "", status: "open" })} className="rounded-full bg-slate-100 px-3 py-1 text-sm font-semibold text-slate-700 hover:bg-slate-200">✕ ניקוי</Link>
         )}
         <span className="ms-auto flex items-center gap-1.5 text-xs text-slate-500">
-          <span className="inline-block h-3 w-3 rounded-sm bg-red-100 ring-1 ring-red-300" /> קריטית / חריגת SLA
+          <span className="inline-block h-3 w-3 rounded-sm bg-red-100 ring-1 ring-red-300" /> קריטית / {SLA_BREACH_LABEL}
         </span>
       </div>
 
@@ -230,7 +230,7 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
                       </span>
                     )}
                     {sla === "breached" && (
-                      <span className="badge ms-1 bg-red-100 text-red-800" title={`פתוחה ${formatWorkHours(t.sla_age)} · יעד ${formatWorkHours(t.sla_target)}`}>⏰ חריגת SLA</span>
+                      <span className="badge ms-1 bg-red-100 text-red-800" title={`פתוחה ${formatWorkHours(t.sla_age)} · יעד ${formatWorkHours(t.sla_target)}`}>⏰ {SLA_BREACH_LABEL}</span>
                     )}
                     {sla === "near" && (
                       <span className="badge ms-1 bg-amber-100 text-amber-800" title={`פתוחה ${formatWorkHours(t.sla_age)} · יעד ${formatWorkHours(t.sla_target)}`}>⏳ קרובה ליעד</span>

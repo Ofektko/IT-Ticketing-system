@@ -64,11 +64,11 @@ test("types without extra fields store no details", () => {
   expect(parseDetails("printer", {})).toEqual({ details: null, errors: {} });
 });
 
-test("slaTargetsSchema: working hours per urgency, half-hour steps", () => {
-  const ok = slaTargetsSchema.safeParse({ critical: "4", high: "16", normal: "16", low: "16.5" });
-  expect(ok.success && ok.data).toEqual({ critical: 4, high: 16, normal: 16, low: 16.5 });
-  expect(slaTargetsSchema.safeParse({ critical: "0", high: "16", normal: "16", low: "16" }).success).toBe(false);
-  expect(slaTargetsSchema.safeParse({ critical: "4.2", high: "16", normal: "16", low: "16" }).success).toBe(false);
-  expect(slaTargetsSchema.safeParse({ critical: "4", high: "16", normal: "16", low: "999" }).success).toBe(false);
-  expect(slaTargetsSchema.safeParse({ critical: "4", high: "16", normal: "16" }).success).toBe(false);
+test("slaTargetsSchema: two classes in working hours, half-hour steps", () => {
+  const ok = slaTargetsSchema.safeParse({ critical: "4", routine: "16.5" });
+  expect(ok.success && ok.data).toEqual({ critical: 4, routine: 16.5 });
+  expect(slaTargetsSchema.safeParse({ critical: "0", routine: "16" }).success).toBe(false);
+  expect(slaTargetsSchema.safeParse({ critical: "4.2", routine: "16" }).success).toBe(false);
+  expect(slaTargetsSchema.safeParse({ critical: "4", routine: "999" }).success).toBe(false);
+  expect(slaTargetsSchema.safeParse({ critical: "4" }).success).toBe(false);
 });
