@@ -1,0 +1,22 @@
+# Dependabot (free on GitHub): watches the dependencies for known vulnerabilities.
+# npm: SECURITY fixes only (open-pull-requests-limit 0 turns off routine version bumps;
+#      security PRs still open when "Dependabot security updates" is on in the repo settings).
+#      Upgrades are merged only with the owner's OK (see CLAUDE.md).
+# GitHub Actions: one grouped PR per month to keep the CI actions current.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    labels: [dependencies, security]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+    labels: [dependencies]

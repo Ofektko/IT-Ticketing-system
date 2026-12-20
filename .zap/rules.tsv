@@ -1,0 +1,4 @@
+10031	IGNORE	(React escapes echoed form values; the form only re-fills what the user typed)
+10109	IGNORE	(Informational: "modern web application")
+10202	IGNORE	(Next.js Server Actions check the Origin header and the session cookie is SameSite=Lax)
+10055	WARN	(style-src unsafe-inline: needed for server-rendered style attributes; styles cannot run scripts)

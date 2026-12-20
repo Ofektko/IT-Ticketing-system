@@ -83,6 +83,10 @@ Ratings live in a separate `ticket_feedback` table whose RLS policy allows **man
 5. **Data minimization.** Team e-mails carry the request type, location and phone, but never the free-text description. Attachments sit in a private bucket and are opened through 10-minute signed URLs.
 6. **E-mail never breaks the workflow.** A send failure is written to the ticket timeline as an internal note, so technicians can follow up by phone.
 7. **Configuration outside the code.** Organization name and floor list come from `ORG_*` environment variables, so this public repository holds no internal details.
+8. **Browser-side hardening.** A nonce-based Content-Security-Policy (only the app's own scripts run, `frame-ancestors 'none'`), HSTS, `nosniff`, `Referrer-Policy` (the secret tracking link never leaks to other sites) and `Permissions-Policy`. The session cookie is `httpOnly` (scripts can't read it) and `Secure` on Vercel.
+9. **Abuse limits.** Uploads are checked by their real content (magic bytes), not by the type the browser claims. Failed staff logins are counted per hashed IP (default 10 per 15 minutes) because Supabase's own limit only sees the server's IP. Database grants are least-privilege: `anon` has no table rights at all, not even ones RLS would block.
+
+Security scanners and how to report a vulnerability: [SECURITY.md](SECURITY.md).
 
 Schema: [`supabase/migrations/20261214000000_init.sql`](supabase/migrations/20261214000000_init.sql)
 
@@ -118,13 +122,16 @@ npm run seed                # test logins + handlers + sample tickets (local URL
 | `npm run typecheck` | Generates Next.js route types, then `tsc` (strict) |
 | `npm run lint` | ESLint, zero warnings allowed |
 | `npm run test:unit` | Pure logic in `src/lib`: form validation, per-type fields, work-stopping detection, durations |
-| `npm run test:e2e` | Playwright against the local stack: request form → tracking page → e-mail, staff login and roles, closing/cancelling a ticket, RLS (public key, ratings, self-promotion), health and cron endpoints |
+| `npm run test:e2e` | Playwright against the local stack: request form → tracking page → e-mail, staff login and roles, closing/cancelling a ticket, RLS (public key, ratings, self-promotion), health and cron endpoints, security headers/CSP, httpOnly cookie, login lockout, fake-image upload |
 
 End-to-end tests need the local stack, `npm run env:local`, `npm run seed` and `npm run build`; Playwright starts `npm start` itself.
 E-mails are checked in the local Mailpit trap, so no real mail is sent.
 
 GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs all of it on every push to `main` and every pull request,
 with a throwaway Supabase stack built from `supabase/migrations/`. A failed run uploads the Playwright report (traces and screenshots).
+[`.github/workflows/security.yml`](.github/workflows/security.yml) adds free security scanners on every push, PR and weekly:
+npm audit + OSV-Scanner (vulnerable packages), gitleaks (secrets in the whole git history), Semgrep OSS (risky code patterns)
+and an OWASP ZAP baseline scan of the app running on the runner's local stack. Dependabot opens security-fix PRs. Details in [SECURITY.md](SECURITY.md).
 
 Server logs are structured (`src/lib/log.ts`): one JSON line per event (`ticket.created`, `mail.failed`, `cron.maintenance`…),
 searchable in the Vercel logs, and never containing names, phones, addresses or descriptions.

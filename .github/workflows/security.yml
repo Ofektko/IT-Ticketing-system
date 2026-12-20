@@ -1,0 +1,103 @@
+name: Security
+
+# Free, open-source security scanners. They run on every push/PR and weekly (new CVEs
+# appear even when the code doesn't change). See SECURITY.md for what each one covers.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "23 4 * * 1" # Mondays 04:23 UTC
+  workflow_dispatch:
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  dependencies:
+    name: Vulnerable dependencies (npm audit + OSV-Scanner)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      # Fails on high/critical advisories (GitHub Advisory Database).
+      - run: npm audit --audit-level=high
+      # Second opinion from Google's OSV database (also covers GitHub Actions and more ecosystems).
+      - uses: google/osv-scanner-action/osv-scanner-action@v2.8.0
+        with:
+          scan-args: |-
+            --recursive
+            ./
+
+  secrets:
+    name: Committed secrets (gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the whole history: a key removed later is still leaked
+      - name: gitleaks
+        run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.30.1 git /repo --redact --no-banner --exit-code 1
+
+  sast:
+    name: Code patterns (Semgrep OSS)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: semgrep/semgrep
+    steps:
+      - uses: actions/checkout@v7
+      # Community rules for JS/TS/React/Next.js, OWASP Top 10 and hard-coded secrets.
+      # Fails on ERROR-level findings; warnings are printed for review.
+      - run: >-
+          semgrep scan --metrics=off
+          --config p/javascript --config p/typescript --config p/react --config p/nextjs
+          --config p/owasp-top-ten --config p/secrets
+          --severity ERROR --error src scripts
+      - run: >-
+          semgrep scan --metrics=off
+          --config p/javascript --config p/typescript --config p/react --config p/nextjs
+          --config p/owasp-top-ten
+          --severity WARNING src scripts
+
+  dast:
+    name: Running site (OWASP ZAP baseline, local stack)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Never scans production: a throwaway local Supabase + `npm start` on the runner.
+      - run: npx supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,realtime,postgres-meta
+      - run: npm run env:local
+      - run: npm run seed
+      - run: npm run build
+      - name: Start the app
+        run: |
+          nohup npm start > next.log 2>&1 &
+          curl -sf --retry 30 --retry-connrefused --retry-delay 2 http://localhost:3000/api/health
+      # Passive scan (spider + response checks, no attacks). Rules: .zap/rules.tsv.
+      # Fails on FAIL-level alerts; warnings (-I) go to the report artifact.
+      - uses: zaproxy/action-baseline@v0.15.0
+        with:
+          target: http://localhost:3000
+          rules_file_name: .zap/rules.tsv
+          allow_issue_writing: false
+          fail_action: true
+          cmd_options: -I
+          artifact_name: zap-report
+      - name: Stop Supabase
+        if: always()
+        run: npx supabase stop --no-backup
