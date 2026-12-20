@@ -77,6 +77,7 @@ Ratings live in a separate `ticket_feedback` table whose RLS policy allows **man
    - Routing is done by a trigger, so no client can file a ticket to the wrong team.
    - `cancel_needs_reason` is a CHECK constraint.
    - `resolved_at`, `closed_at` and `first_response_at` are maintained by triggers, which makes the SLA metrics reliable.
+   - SLA targets depend on urgency (defaults: critical 4 working hours, all others 16), stored in `sla_targets` and edited by managers in Settings. The `overdue` computed column compares business-hours age (waiting-for-customer excluded) with the target, so the queue, dashboard tile, daily health alert and analytics all use one rule.
 4. **Private tracking links.** Requesters get an unguessable UUID link, not a sequential ID. The public page selects only non-sensitive fields and only public messages.
 5. **Data minimization.** Team e-mails carry the request type, location and phone, but never the free-text description. Attachments sit in a private bucket and are opened through 10-minute signed URLs.
 6. **E-mail never breaks the workflow.** A send failure is written to the ticket timeline as an internal note, so technicians can follow up by phone.
@@ -144,6 +145,7 @@ searchable in the Vercel logs, and never containing names, phones, addresses or 
 - [x] Analytics dashboard (managers only)
 - [x] Import historical tickets from the existing Google Forms responses
 - [x] SLA in business hours with overdue highlighting
+- [x] SLA targets by urgency (configurable), breach and near-breach marks, SLA compliance in analytics
 - [x] Admin screen for logins, teams and routing (`/admin/staff`)
 
 ## Project structure

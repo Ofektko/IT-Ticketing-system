@@ -128,6 +128,16 @@ export const moveApproverSchema = z.object({
 
 export const testEmailSchema = z.object({ to: z.email().max(200) });
 
+/** SLA target per urgency, in working hours (0.5 – 400, half-hour steps). */
+const slaHours = z.coerce
+  .number({ error: "נא להזין מספר שעות" })
+  .min(0.5, "יעד SLA חייב להיות לפחות חצי שעה")
+  .max(400, "יעד SLA ארוך מדי (עד 400 שעות עבודה)")
+  .refine((v) => Number.isInteger(v * 2), "אפשר להזין שעות שלמות או חצאי שעה");
+export const slaTargetsSchema = z.object(
+  Object.fromEntries(URGENCY_KEYS.map((u) => [u, slaHours])) as Record<(typeof URGENCY_KEYS)[number], typeof slaHours>,
+);
+
 export const emailChangeSchema = z.object({
   current: z.string().min(1, "נא להזין את הסיסמה הנוכחית"),
   email: z.email("כתובת מייל לא תקינה").max(200).transform((v) => v.trim().toLowerCase()),

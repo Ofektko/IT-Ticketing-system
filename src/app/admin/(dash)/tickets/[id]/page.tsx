@@ -38,7 +38,7 @@ export default async function TicketPage({ params, searchParams }: PageProps<"/a
 
   const supabase = await createClient();
   const [{ data: t }, { data: events }, { data: handlers }, { data: teams }] = await Promise.all([
-    supabase.from("tickets").select("*, overdue, sla_age").eq("id", id).maybeSingle(),
+    supabase.from("tickets").select("*, overdue, sla_age, sla_target").eq("id", id).maybeSingle(),
     supabase
       .from("ticket_events")
       .select("id, kind, body, is_public, created_at, technicians(full_name)")
@@ -98,7 +98,7 @@ export default async function TicketPage({ params, searchParams }: PageProps<"/a
                   <span className="rounded-xl bg-red-50 px-3 py-1.5 text-sm font-semibold text-red-800 ring-1 ring-red-200">🚨 זוהתה כתקלה משביתה לפי תיאור הפנייה</span>
                 )}
                 {t.overdue && (
-                  <span className="rounded-xl bg-red-50 px-3 py-1.5 text-sm font-semibold text-red-800 ring-1 ring-red-200">⏰ פתוחה מעל יומיים ({formatWorkHours(t.sla_age)})</span>
+                  <span className="rounded-xl bg-red-50 px-3 py-1.5 text-sm font-semibold text-red-800 ring-1 ring-red-200">⏰ חריגת SLA – פתוחה {formatWorkHours(t.sla_age)}, היעד לדחיפות {URGENCY_SHORT[urgency]} הוא {formatWorkHours(t.sla_target)}</span>
                 )}
               </div>
             )}

@@ -2,7 +2,10 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireStaff } from "@/lib/auth";
 import { ConfirmButton } from "@/components/confirm-button";
-import { addHandler, deleteHandler, renameHandler, sendTestEmail, setHandlerActive, updateMoveApprover, updateTeamContact } from "./actions";
+import { URGENCY_KEYS, URGENCY_SHORT } from "@/lib/constants";
+import { DEFAULT_SLA_TARGETS } from "@/lib/sla";
+import { formatWorkHours } from "@/lib/duration";
+import { addHandler, deleteHandler, renameHandler, sendTestEmail, setHandlerActive, updateMoveApprover, updateSlaTargets, updateTeamContact } from "./actions";
 
 export const metadata = { title: "הגדרות" };
 
@@ -12,12 +15,14 @@ export default async function SettingsPage({ searchParams }: PageProps<"/admin/h
   const { error, ok } = await searchParams;
 
   const supabase = await createClient();
-  const [{ data: handlers }, { data: teams }, { data: settings }, { data: usageRows }] = await Promise.all([
+  const [{ data: handlers }, { data: teams }, { data: settings }, { data: usageRows }, { data: slaRows }] = await Promise.all([
     supabase.from("handlers").select("id, full_name, active").order("active", { ascending: false }).order("full_name"),
     supabase.from("teams").select("slug, name, contact_civil_phone, contact_red_phone, contact_voip, contact_note").order("slug"),
     supabase.from("org_settings").select("key, value"),
     supabase.rpc("usage_stats"),
+    supabase.from("sla_targets").select("urgency, hours"),
   ]);
+  const slaTarget = (u: string) => slaRows?.find((r) => r.urgency === u)?.hours ?? DEFAULT_SLA_TARGETS[u as keyof typeof DEFAULT_SLA_TARGETS];
   const usage = (usageRows as { db_bytes: number; storage_bytes: number; files: number; tickets: number }[] | null)?.[0];
   const retentionDays = Math.max(30, Number(process.env.ATTACHMENT_RETENTION_DAYS) || 180);
   const mailFrom = process.env.SMTP_HOST ? process.env.MAIL_FROM || process.env.SMTP_USER : "";
@@ -59,6 +64,39 @@ export default async function SettingsPage({ searchParams }: PageProps<"/admin/h
             <input name="to" type="email" dir="ltr" required maxLength={200} defaultValue={staff.email} className="field mt-1" />
           </label>
           <button className="btn">שליחה</button>
+        </form>
+      </section>
+
+      <section className="space-y-3">
+        <div>
+          <h2 className="text-lg font-bold">יעדי SLA לפי דחיפות</h2>
+          <p className="text-sm text-slate-600">
+            תוך כמה שעות עבודה (א׳–ה׳ 09:00–17:00) פנייה צריכה להיסגר, מרגע הפתיחה. זמן ההמתנה לתגובת הלקוח לא נספר.
+            פנייה פתוחה שעברה את היעד מסומנת &quot;חריגת SLA&quot; בתור, ו-75% מהיעד מסומן &quot;קרובה ליעד&quot;.
+            8 שעות = יום עבודה.
+          </p>
+        </div>
+        <form action={updateSlaTargets} className="card grid gap-3 sm:grid-cols-4 sm:items-end">
+          {[...URGENCY_KEYS].reverse().map((u) => (
+            <div key={u}>
+              <label className="label" htmlFor={`sla-${u}`}>{URGENCY_SHORT[u]}</label>
+              <input
+                id={`sla-${u}`}
+                name={u}
+                type="number"
+                min={0.5}
+                max={400}
+                step={0.5}
+                required
+                defaultValue={slaTarget(u)}
+                className="field"
+                dir="ltr"
+                aria-describedby={`sla-${u}-hint`}
+              />
+              <p id={`sla-${u}-hint`} className="mt-1 text-xs text-slate-500">{formatWorkHours(slaTarget(u))}</p>
+            </div>
+          ))}
+          <button className="btn sm:col-span-4">שמירה</button>
         </form>
       </section>
 

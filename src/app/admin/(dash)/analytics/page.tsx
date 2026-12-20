@@ -2,8 +2,9 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireStaff } from "@/lib/auth";
-import { categoryLabel, formatDate, STATUSES, STATUS_STYLE, type Status } from "@/lib/constants";
+import { categoryLabel, formatDate, STATUSES, STATUS_STYLE, URGENCY_SHORT, type Status, type Urgency } from "@/lib/constants";
 import { formatDay, formatHours, formatWorkHours, todayIL } from "@/lib/duration";
+import { slaPercent } from "@/lib/sla";
 
 export const metadata = { title: "ניתוח נתונים" };
 
@@ -34,15 +35,17 @@ type Reopen = {
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-const VIEWS = ["opened", "resolved", "cancelled", "handling", "total", "handler", "unassigned"] as const;
+const VIEWS = ["opened", "resolved", "cancelled", "handling", "total", "breached", "handler", "unassigned"] as const;
+type Sla = { n: number; met: number; by_urgency: { urgency: Urgency; target: number; n: number; met: number }[] };
 type View = (typeof VIEWS)[number];
 type DrillRow = {
   id: number; category: string; category_other: string | null; requester_name: string; status: Status;
   team: string; created_at: string; taken_at: string | null; closed_at: string | null; cancel_reason: string | null;
   handler: string | null; handling_h: number | null; total_h: number | null; rating: number | null; reopens: number;
+  urgency: Urgency; sla_target: number;
 };
 
-function drillTitle(view: View, a: Analytics, x: { handler?: string; category?: string }) {
+function drillTitle(view: View, a: Analytics, x: { handler?: string; category?: string; sla?: Sla | null }) {
   switch (view) {
     case "opened":
       return x.category
@@ -61,6 +64,11 @@ function drillTitle(view: View, a: Analytics, x: { handler?: string; category?: 
       return {
         title: "זמן כולל – הפניות בחישוב",
         how: `ממוצע ${formatWorkHours(a.total.avg)} · חציון ${formatWorkHours(a.total.median)} · מחושב על ${a.total.n} פניות שטופלו, מהפתיחה ועד הסגירה. ממוין מהארוכה לקצרה.`,
+      };
+    case "breached":
+      return {
+        title: "חריגות SLA – פניות שטופלו אחרי היעד",
+        how: `${x.sla ? x.sla.n - x.sla.met : 0} מתוך ${x.sla?.n ?? 0} פניות שטופלו בטווח נסגרו אחרי יעד ה-SLA של הדחיפות שלהן (זמן כולל מהפתיחה, בשעות עבודה). ממוין לפי גודל החריגה.`,
       };
     case "handler":
       return { title: `פניות שסגר/ה ${x.handler ?? "הגורם המטפל"}`, how: "פניות שנסגרו בטווח כשהוא/היא הגורם המטפל (טופלו + בוטלו)." };
@@ -105,7 +113,7 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/admin/
   const { data: first } = await supabase.from("tickets").select("created_at").order("created_at").limit(1).maybeSingle();
   const firstDay = first ? dayIL(first.created_at) : todayIL();
   const allTime = from === (firstDay < todayIL() ? firstDay : todayIL()) && to === todayIL();
-  const [{ data: teams }, { data: raw, error }, { data: drillRaw }] = await Promise.all([
+  const [{ data: teams }, { data: raw, error }, { data: drillRaw }, { data: slaRaw }] = await Promise.all([
     supabase.from("teams").select("slug, name").order("slug"),
     supabase.rpc("analytics", { p_from: from, p_to: to, p_team: team || null }),
     view
@@ -114,7 +122,10 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/admin/
           p_handler: handlerId ?? undefined, p_category: cat || undefined,
         })
       : Promise.resolve({ data: null }),
+    supabase.rpc("analytics_sla", { p_from: from, p_to: to, p_team: team || null }),
   ]);
+  const sla = slaRaw as Sla | null;
+  const slaPct = sla ? slaPercent(sla.met, sla.n) : null;
   const drillData = drillRaw as { count: number; list: DrillRow[] } | null;
   const teamName = (teams ?? []).find((t) => t.slug === team)?.name;
   const a = raw as Analytics | null;
@@ -187,7 +198,7 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/admin/
         <p role="alert" className="rounded-xl bg-red-50 p-4 text-red-800 ring-1 ring-red-200">טעינת הנתונים נכשלה.</p>
       ) : (
         <>
-          <section className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
+          <section className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-8">
             <Tile label="פניות שנפתחו" value={a.opened.toLocaleString("he-IL")} href={drill("opened")} active={isOn("opened")} />
             <Tile label="טופלו" value={a.resolved.toLocaleString("he-IL")} href={drill("resolved")} active={isOn("resolved")} />
             <Tile label="בוטלו" value={a.cancelled.toLocaleString("he-IL")} href={drill("cancelled")} active={isOn("cancelled")} />
@@ -204,6 +215,14 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/admin/
               sub={`חציון ${formatWorkHours(a.total.median)} · שעות עבודה, מפתיחה עד סגירה`}
               href={drill("total")}
               active={isOn("total")}
+            />
+            <Tile
+              label="עמידה ביעד SLA"
+              value={slaPct != null ? `${slaPct}%` : "—"}
+              sub={sla?.n ? `${sla.n - sla.met} חריגות מתוך ${sla.n} · ${sla.by_urgency.filter((u) => u.n).map((u) => `${URGENCY_SHORT[u.urgency]} ${slaPercent(u.met, u.n)}%`).join(" · ")}` : "אין פניות שטופלו בטווח"}
+              href={sla && sla.n > sla.met ? drill("breached") : undefined}
+              active={isOn("breached")}
+              warn={slaPct != null && slaPct < 80}
             />
             <Tile
               label="דירוג ממוצע"
@@ -228,6 +247,7 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/admin/
               title={drillTitle(view, a, {
                 handler: a.handlers.find((h) => h.id === handlerId)?.full_name,
                 category: cat ? categoryLabel(cat, null) : undefined,
+                sla,
               })}
               closeHref={qs({})}
               teamNames={Object.fromEntries((teams ?? []).map((t) => [t.slug, t.name]))}
@@ -430,7 +450,8 @@ function Drill({ view, data, title, closeHref, teamNames }: {
                 <th className="px-4 py-2 font-medium">נפתחה</th>
                 {closedView && <th className="px-4 py-2 font-medium">נסגרה</th>}
                 {closedView && <th className={`px-4 py-2 font-medium ${view === "handling" ? "text-blue-700" : ""}`}>זמן טיפול</th>}
-                {closedView && <th className={`px-4 py-2 font-medium ${view === "total" ? "text-blue-700" : ""}`}>זמן כולל</th>}
+                {closedView && <th className={`px-4 py-2 font-medium ${view === "total" || view === "breached" ? "text-blue-700" : ""}`}>זמן כולל</th>}
+                {view === "breached" && <th className="px-4 py-2 font-medium">יעד SLA</th>}
                 {closedView && <th className="px-4 py-2 font-medium">דירוג</th>}
                 {(view === "cancelled" || view === "handler" || view === "unassigned") && <th className="px-4 py-2 font-medium">סיבת ביטול</th>}
               </tr>
@@ -450,7 +471,8 @@ function Drill({ view, data, title, closeHref, teamNames }: {
                   <td className="px-4 py-2 whitespace-nowrap text-slate-600">{formatDate(r.created_at)}</td>
                   {closedView && <td className="px-4 py-2 whitespace-nowrap text-slate-600">{formatDate(r.closed_at)}</td>}
                   {closedView && <td className={`px-4 py-2 whitespace-nowrap ${view === "handling" ? "font-bold" : ""}`}>{r.status === "resolved" ? formatWorkHours(r.handling_h) : "—"}</td>}
-                  {closedView && <td className={`px-4 py-2 whitespace-nowrap ${view === "total" ? "font-bold" : ""}`}>{r.status === "resolved" ? formatWorkHours(r.total_h) : "—"}</td>}
+                  {closedView && <td className={`px-4 py-2 whitespace-nowrap ${view === "total" || view === "breached" ? "font-bold" : ""}`}>{r.status === "resolved" ? formatWorkHours(r.total_h) : "—"}</td>}
+                  {view === "breached" && <td className="px-4 py-2 whitespace-nowrap text-slate-600">{URGENCY_SHORT[r.urgency]} · {formatWorkHours(r.sla_target)}</td>}
                   {closedView && <td className="px-4 py-2 whitespace-nowrap">{r.rating ? `${r.rating} ★` : <span className="text-slate-400">—</span>}</td>}
                   {(view === "cancelled" || view === "handler" || view === "unassigned") && (
                     <td className="min-w-48 px-4 py-2 text-slate-600">{r.cancel_reason ?? ""}</td>

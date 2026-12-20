@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireStaff } from "@/lib/auth";
-import { handlerNameSchema, moveApproverSchema, teamContactSchema, testEmailSchema } from "@/lib/validation";
+import { handlerNameSchema, moveApproverSchema, slaTargetsSchema, teamContactSchema, testEmailSchema } from "@/lib/validation";
+import { log } from "@/lib/log";
 import { sendMail } from "@/lib/mail";
 
 const back = (err?: string, ok?: string) =>
@@ -83,6 +84,28 @@ export async function updateMoveApprover(formData: FormData) {
   if (error) return back("השמירה נכשלה");
   revalidatePath("/", "layout");
   back(undefined, "פרטי הגורם המאשר נשמרו");
+}
+
+/** SLA target (working hours) per urgency – drives "overdue" in the queue, the dashboard and analytics. */
+export async function updateSlaTargets(formData: FormData) {
+  await requireManager();
+  const parsed = slaTargetsSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return back(parsed.error.issues[0].message);
+
+  const supabase = await createClient();
+  const updated_at = new Date().toISOString();
+  const results = await Promise.all(
+    Object.entries(parsed.data).map(([urgency, hours]) =>
+      supabase.from("sla_targets").update({ hours, updated_at }).eq("urgency", urgency).select("urgency"),
+    ),
+  );
+  if (results.some((r) => r.error || !r.data?.length)) {
+    log.error("settings.sla_targets_failed", { errors: results.map((r) => r.error?.code).filter(Boolean) });
+    return back("השמירה נכשלה");
+  }
+  log.info("settings.sla_targets_updated", parsed.data);
+  revalidatePath("/admin", "layout");
+  back(undefined, "יעדי ה-SLA נשמרו");
 }
 
 /** Sends a one-off e-mail so a manager can check delivery end to end (spam folder included). */

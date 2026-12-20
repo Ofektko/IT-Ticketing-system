@@ -86,7 +86,7 @@ async function healthAlerts(db: ReturnType<typeof createAdminClient>) {
     if (h.new_unassigned_24h >= 5)
       alerts.push(`${h.new_unassigned_24h} פניות חדשות ממתינות יותר מיממה בלי שאף אחד לקח אותן.`);
     if (h.overdue_open >= 10)
-      alerts.push(`${h.overdue_open} פניות פתוחות מעל יומיים (שעות עבודה).`);
+      alerts.push(`${h.overdue_open} פניות פתוחות חרגו מיעד ה-SLA לפי הדחיפות שלהן (שעות עבודה).`);
   }
   if (!alerts.length) return alerts;
 
