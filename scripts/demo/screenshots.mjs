@@ -89,6 +89,22 @@ const table = (page) => page.locator("tbody tr td").first().waitFor();
   }
   await ctx.close();
 }
+// Live update: the tracking page changes by itself when IT replies (two frames, joined into a GIF below)
+{
+  const ctx = await browser.newContext({ ...ctxOpts, deviceScaleFactor: 1, viewport: { width: 760, height: 640 } });
+  const page = await ctx.newPage();
+  const [id, token] = ticketId("050-0000103");
+  await page.goto(`${BASE}/t/${token}`);
+  await page.waitForLoadState("networkidle");
+  await page.screenshot({ path: "/tmp/live-1.png" });
+  const body = "הטכנאי בדרך אליכם, צפי הגעה בעוד כ-10 דקות.";
+  execFileSync("psql", ["-q", "-c", `insert into ticket_events (ticket_id, kind, body, is_public) values (${id}, 'reply', '${body}', true)`, DB_URL]);
+  await page.getByText(body).waitFor({ timeout: 25_000 }); // appears without any reload or click
+  await page.screenshot({ path: "/tmp/live-2.png" });
+  await ctx.close();
+  execFileSync("python3", ["scripts/demo/make-live-gif.py", "/tmp/live-1.png", "/tmp/live-2.png", `${OUT}/tracking-live.gif`]);
+  console.log("✓ tracking-live.gif");
+}
 // Technician: own team's queue
 {
   const { ctx, page } = await session("bolt@test.local");

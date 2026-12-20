@@ -47,7 +47,7 @@ It replaces a Google Form + spreadsheet workflow with a real ticket lifecycle:
 ### For employees (no login)
 - Hebrew/RTL, mobile-friendly form with **exactly the fields of the organization's existing form**: full name, e-mail (optional, for updates), phone, floor (fixed list), room/area, request type (14 types + "other" with free text), detailed description
 - Optional attachment (image/PDF, max 5 MB).
-- A private, interactive tracking page: current status and progress, replies from IT, a **1–5 star rating** after resolution and a one-click **reopen**
+- A private, **live** tracking page that updates by itself while it is open (every 10 s, paused while the requester is typing or the tab is hidden): status and progress, replies from IT, a **1–5 star rating** after resolution and a one-click **reopen**
 - E-mails: confirmation on submit, a **1–5 star rating request** when the ticket is resolved, and the **cancellation reason** with a one-click "reopen" when it is cancelled
 
 ### For technicians
@@ -196,7 +196,7 @@ searchable in the Vercel logs, and never containing names, phones, addresses or 
 src/
   app/
     page.tsx, ticket-form.tsx, actions.ts   # request form and submit action
-    t/[token]/                              # requester tracking page, rating, reopen
+    t/[token]/                              # requester tracking page (live refresh), rating, reopen
     admin/login/                            # technician login
     admin/(dash)/                           # team queues, ticket page, update/transfer/cancel actions
     admin/(dash)/staff/                     # managers: logins, roles, teams, alert mailboxes, routing

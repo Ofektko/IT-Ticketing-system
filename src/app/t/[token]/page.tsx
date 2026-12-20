@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { STATUSES, STATUS_BAR, STATUS_STYLE, STATUS_TEXT, categoryLabel, formatDate, type Status } from "@/lib/constants";
 import { reopenTicket, submitFeedback } from "./actions";
+import { LiveRefresh } from "./live-refresh";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const STEPS: Status[] = ["new", "in_progress", "resolved"];
@@ -59,7 +60,10 @@ export default async function TrackPage({ params, searchParams }: PageProps<"/t/
           <div className="bg-brand-soft flex h-11 w-11 items-center justify-center rounded-2xl text-2xl shadow-lg shadow-violet-500/30">🛠️</div>
           <p className="text-brand text-xl font-extrabold">מעקב אחר הפנייה</p>
         </div>
-        <ThemeToggle />
+        <div className="flex items-center gap-2">
+          <LiveRefresh open={status !== "resolved" && status !== "cancelled"} />
+          <ThemeToggle />
+        </div>
       </header>
       {sp.new && (
         <Banner tone="green" title="הפנייה נשלחה בהצלחה ✓">

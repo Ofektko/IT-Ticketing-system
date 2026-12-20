@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { admin, mailSubjects, uniq } from "./helpers";
+import { admin, createTicket, mailSubjects, uniq } from "./helpers";
 
 async function fillForm(page: import("@playwright/test").Page, v: { name: string; email?: string; phone?: string; category: string; description: string }) {
   await page.goto("/");
@@ -49,4 +49,20 @@ test("server-side validation keeps what was typed", async ({ page }) => {
   await expect(page.getByLabel("שם מלא")).toHaveValue(name);
   const { count } = await admin().from("tickets").select("id", { count: "exact", head: true }).eq("requester_name", name);
   expect(count).toBe(0);
+});
+
+test("the tracking page updates by itself while the requester is looking at it", async ({ page }) => {
+  const t = await createTicket({ requester_name: uniq("Live") });
+  await page.goto(`/t/${t.tracking_token}`);
+  await expect(page.locator("[data-live]")).toBeVisible();
+  await expect(page.getByText("עדיין אין עדכונים.")).toBeVisible();
+
+  // IT answers while the page stays open: no reload, no click
+  const reply = uniq("reply");
+  const { error } = await admin().from("ticket_events").insert({ ticket_id: t.id, kind: "reply", body: reply, is_public: true });
+  expect(error).toBeNull();
+  await admin().from("tickets").update({ status: "in_progress" }).eq("id", t.id);
+
+  await expect(page.getByText(reply)).toBeVisible({ timeout: 25_000 });
+  await expect(page.getByText("בטיפול").first()).toBeVisible();
 });
