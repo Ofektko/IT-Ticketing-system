@@ -1,0 +1,42 @@
+@AGENTS.md
+
+# IT ticketing system – working guide for Claude
+
+Free IT help-desk for an organization's IT section (~600 users, two teams: `bolt`, `cliff`).
+Public request form (no login) + staff site at `/admin` (one shared technicians login + manager login).
+The owner is an Information Systems student; this repo is also a portfolio piece. **Keep it private until the owner says otherwise.**
+
+## How to work with the owner
+- Reply **in Hebrew**, concise and professional; expand only when asked. Suggest improvements proactively.
+- Verify before claiming: run the app, test end to end, show screenshots for visual changes.
+- Ask before outward/irreversible actions (prod data changes, env/config changes on Vercel, force pushes). Regular commits + push to `main` for requested work are fine.
+
+## Never commit
+- Org-specific data: unit/building names, floor list, people's names, phone numbers, the shared mailbox, network names. These live in Vercel env vars (`ORG_*`) or DB tables (`org_settings`, `teams`, `handlers`).
+- Personal data (imported tickets, CSVs) and secrets. Keys never go in chat.
+
+## Stack
+- Next.js 16 (App Router, Server Actions, `connection()`, `after()`) – read `node_modules/next/dist/docs/` before using APIs.
+- Supabase: Postgres + RLS (`is_staff()`, `is_manager()`), Auth (ES256, `getClaims()`), private storage bucket `attachments`.
+- Tailwind 4 (Aurora theme, light/dark via `.dark` class, tokens in `src/app/globals.css`, `bg-surface`).
+- Vercel Hobby (region lhr1, daily cron `/api/cron/maintenance`); mail via SMTP (nodemailer).
+
+## Key places
+- Request form: `src/app/ticket-form.tsx`, action `src/app/actions.ts`, per-type fields `src/lib/details.ts`, work-stopping detection `src/lib/critical.ts`.
+- Staff: `src/app/admin/(dash)/` (dashboard, ticket page, analytics, handlers/settings, password). Actions: `src/app/admin/(dash)/actions.ts`.
+- Requester tracking page: `src/app/t/[token]/`. E-mail templates: `src/lib/mail.ts`; sending + timeline logging: `src/lib/notifications.ts`.
+- Labels/enums: `src/lib/constants.ts` (must match DB enums). SLA = business hours Sun–Thu 09:00–17:00 Israel time, minus "waiting" time (`business_hours`, `sla_hours` SQL functions).
+- Health: `/api/health`; daily health alerts in the cron route; CSV export/backup `/admin/export`.
+
+## Rules already decided
+- A ticket can't be resolved or cancelled without a handler. Status changes are compare-and-set (safe under many parallel clicks).
+- Ratings/feedback/analytics: managers only. Technicians can't change their password; the manager resets it.
+- Ticket IDs continue from the old Google-Sheets numbering (history imported, legacy rows have `source` = `sheet` / `sheet_nodate`).
+- Rate limit: `RATE_LIMIT_MAX` = 30 per 10 min per IP (owner's decision).
+
+## Workflow
+1. Local stack: `dockerd &` if needed, `npx supabase start` (psql: `postgresql://postgres:postgres@127.0.0.1:54322/postgres`, Mailpit :54324). Test users `mgr@test.local` / `shared@test.local`.
+2. New migration in `supabase/migrations/`, apply locally with psql. `npx tsc --noEmit`, `npm run build`, restart `npm start` (kill `next-server` first – stale builds cause false failures).
+3. Test with Playwright (Chromium is pre-installed); wait for `tbody tr td` / real content, not the loading skeleton.
+4. Prod: apply the migration through the Supabase Management API (`/v1/projects/<ref>/database/query`), then commit + push to `main`. Vercel auto-deploys; if the newest deployment isn't the new commit, trigger one via the Vercel API (`v13/deployments` with `gitSource`). Confirm `READY <sha>`.
+5. Commit as the user, committer `Claude <noreply@anthropic.com>`.
