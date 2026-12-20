@@ -10,6 +10,7 @@ The owner is an Information Systems student; this repo is also a portfolio piece
 - Reply **in Hebrew**, concise and professional; expand only when asked. Suggest improvements proactively.
 - Verify before claiming: run the app, test end to end, show screenshots for visual changes.
 - Applying a reviewed migration to prod (Workflow step 4) is part of requested work. Ask first before changing or deleting prod rows directly, changing Vercel env/config, or force-pushing. Regular commits + push to `main` for requested work are fine.
+- Don't upgrade dependencies (including Next.js upgrade reminders from `next dev` / `next build`) unless the owner asks.
 
 ## Never commit
 - Org-specific data: unit/building names, floor list, people's names, phone numbers, the shared mailbox, network names. These live in Vercel env vars (`ORG_*`) or DB tables (`org_settings`, `teams`, `handlers`).
