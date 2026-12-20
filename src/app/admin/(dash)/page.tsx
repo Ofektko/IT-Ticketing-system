@@ -147,15 +147,14 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
       </nav>
 
       {stats && (
-        <section className={`grid grid-cols-2 gap-3 md:grid-cols-3 ${isManager ? "xl:grid-cols-5" : "xl:grid-cols-7"}`}>
-          <Stat label="פניות פתוחות" value={stats.open} split={[stats.critical_open, stats.open]} {...tile({})} />
-          <Stat label="חדשות (לא טופלו)" value={stats.new} split={[stats.new_critical, stats.new]} highlight={stats.new > 0} {...tile({ status: "new" })} />
-          <Stat label="קריטיות פתוחות" value={stats.critical_open} danger={stats.critical_open > 0} {...tile({ flag: "critical" })} />
-          <Stat label="רגילות פתוחות" value={stats.open - stats.critical_open} {...tile({ flag: "regular" })} />
-          {/* Managers see the average downtime of work-stopping tickets (next to the handling time) instead of this tile. */}
+        <section className={`grid grid-cols-2 gap-3 md:grid-cols-3 ${isManager ? "xl:grid-cols-4" : "xl:grid-cols-6"}`}>
+          {/* Managers see the average downtime of work-stopping tickets (next to the handling time) instead of this tile. For technicians it comes first (rightmost). */}
           {!isManager && (
             <Stat label={SLA_BREACH_LABEL} sub={slaSub} value={stats.overdue} split={[stats.overdue_critical, stats.overdue]} danger={stats.overdue > 0} {...tile({ flag: "overdue" })} />
           )}
+          <Stat label="פניות פתוחות" value={stats.open} split={[stats.critical_open, stats.open]} {...tile({})} />
+          <Stat label="חדשות (לא טופלו)" value={stats.new} split={[stats.new_critical, stats.new]} highlight={stats.new > 0} {...tile({ status: "new" })} />
+          <Stat label="קריטיות פתוחות" value={stats.critical_open} danger={stats.critical_open > 0} {...tile({ flag: "critical" })} />
           <Stat label="נפתחו היום" value={stats.today} split={[stats.today_critical, stats.today]} {...tile({ status: "all", created: "today" })} />
           <Stat label="טופלו" sub="היסטוריה – מהאחרונה" value={stats.resolved} split={[stats.resolved_critical, stats.resolved]} {...tile({ status: "resolved" })} />
           {isManager && (

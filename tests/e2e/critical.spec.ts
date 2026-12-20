@@ -48,7 +48,10 @@ test.describe("critical vs. regular tickets", () => {
     // technicians: the SLA-breach tile is labelled "urgent handling required"
     await page.getByRole("link", { name: /נדרש טיפול בדחיפות/ }).click();
     await expect(page.getByRole("heading", { name: /נדרש טיפול בדחיפות – פניות פתוחות/ })).toBeVisible();
-    await page.getByRole("link", { name: /רגילות פתוחות/ }).click();
+    // the urgent tile is the first (rightmost) tile for technicians; no separate "regular open" tile
+    await expect(page.locator("section a").first()).toContainText("נדרש טיפול בדחיפות");
+    await expect(page.getByRole("link", { name: /רגילות פתוחות/ })).toHaveCount(0);
+    await page.goto("/admin?team=all&flag=regular");
     await expect(page.getByRole("heading", { name: /פניות רגילות – פניות פתוחות/ })).toBeVisible();
     await expect(page.locator("tbody tr[data-tone^='critical']")).toHaveCount(0);
   });
