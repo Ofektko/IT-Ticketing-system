@@ -49,6 +49,6 @@ All work runs from the Claude project's cloud container; there is no local check
   - `SUPABASE_ACCESS_TOKEN` – Supabase personal access token (Management API, `Authorization: Bearer`).
   - `SUPABASE_PROJECT_REF` – the prod project ref (the `<ref>` in step 4).
   - `VERCEL_TOKEN` – Vercel access token (deployments API).
-  - `VERCEL_PROJECT_ID` (+ `VERCEL_TEAM_ID` only if the project is under a team).
+  - `VERCEL_PROJECT_ID` and `VERCEL_TEAM_ID` (the Vercel project is under a team).
 - If a secret is missing, say so and stop at that step; don't ask for the value in chat.
 - Prod app values (`SUPABASE_SECRET_KEY`, `SMTP_*`, `ORG_*`, `CRON_SECRET`, …) live only in Vercel env vars; the container doesn't need them.
