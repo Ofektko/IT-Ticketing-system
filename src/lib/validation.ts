@@ -101,6 +101,16 @@ export const teamContactSchema = z.object({
   contact_note: optional(200),
 });
 
+/** Manager sets a new password for a technicians' login (their own password re-checked). */
+export const techPasswordSchema = z
+  .object({
+    user_id: z.uuid("נא לבחור משתמש"),
+    next: z.string().min(10, "הסיסמה החדשה חייבת להכיל לפחות 10 תווים").max(72, "הסיסמה ארוכה מדי"),
+    confirm: z.string(),
+    current: z.string().min(1, "נא להזין את הסיסמה שלך לאימות"),
+  })
+  .refine((d) => d.next === d.confirm, { message: "הסיסמאות החדשות אינן תואמות", path: ["confirm"] });
+
 export const passwordSchema = z
   .object({
     current: z.string().min(1, "נא להזין את הסיסמה הנוכחית"),

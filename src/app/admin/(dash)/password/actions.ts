@@ -4,14 +4,15 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireStaff } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { emailChangeSchema, passwordSchema } from "@/lib/validation";
+import { emailChangeSchema, passwordSchema, techPasswordSchema } from "@/lib/validation";
 import { sendMail } from "@/lib/mail";
 
 const back = (q: string) => redirect(`/admin/password?${q}`);
 
-/** Any signed-in user changes their own password (the current one is re-checked first). */
+/** Managers change their own password (the current one is re-checked first). Technicians can't: a manager resets it. */
 export async function changePassword(formData: FormData) {
   const staff = await requireStaff();
+  if (staff.role !== "manager") redirect("/admin");
   const parsed = passwordSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return back(`error=${encodeURIComponent(parsed.error.issues[0].message)}`);
 
@@ -66,4 +67,30 @@ export async function changeEmail(formData: FormData) {
     sendMail(next, "מייל הכניסה שלך למערכת הפניות שונה", html, text),
   ]);
   back("email_ok=1#email");
+}
+
+/** Managers only: set a new password for a technicians' login. Nobody else can change it. */
+export async function resetTechPassword(formData: FormData) {
+  const staff = await requireStaff();
+  if (staff.role !== "manager") redirect("/admin");
+  const parsed = techPasswordSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return back(`tech_error=${encodeURIComponent(parsed.error.issues[0].message)}#tech`);
+
+  const supabase = await createClient();
+  const { error: authError } = await supabase.auth.signInWithPassword({ email: staff.email, password: parsed.data.current });
+  if (authError) return back(`tech_error=${encodeURIComponent("הסיסמה שלך שגויה")}#tech`);
+
+  const admin = createAdminClient();
+  const { data: target } = await admin
+    .from("technicians").select("id, email, full_name, role").eq("id", parsed.data.user_id).maybeSingle();
+  if (!target || target.role !== "tech") return back(`tech_error=${encodeURIComponent("משתמש לא נמצא")}#tech`);
+
+  const { error } = await admin.auth.admin.updateUserById(target.id, { password: parsed.data.next });
+  if (error) return back(`tech_error=${encodeURIComponent("איפוס הסיסמה נכשל – נסו סיסמה אחרת")}#tech`);
+
+  // A notice (never the password itself), so an unexpected reset doesn't go unnoticed.
+  const text = `הסיסמה של משתמש ${target.full_name} (${target.email}) במערכת הפניות אופסה על ידי ${staff.full_name}.\nאת הסיסמה החדשה יש לקבל מהמנהל.`;
+  const html = `<div dir="rtl" style="font-family:Arial,sans-serif;line-height:1.6">${text.replace(/[<>&]/g, "").replace("\n", "<br>")}</div>`;
+  await sendMail(target.email, "הסיסמה למערכת הפניות אופסה", html, text);
+  back(`tech_ok=${encodeURIComponent(target.full_name)}#tech`);
 }

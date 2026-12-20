@@ -16,7 +16,9 @@ export default async function DashLayout({ children }: LayoutProps<"/admin">) {
           </Link>
           <div className="flex flex-wrap items-center gap-1 text-sm sm:gap-3">
             <span className="hidden text-slate-500 md:inline">{staff.full_name}</span>
-            <Link href="/admin/password" className="rounded-lg px-2 py-1 font-semibold hover:bg-violet-50 text-slate-700" title="שינוי סיסמה">🔑 סיסמה</Link>
+            {staff.role === "manager" && (
+              <Link href="/admin/password" className="rounded-lg px-2 py-1 font-semibold hover:bg-violet-50 text-slate-700" title="סיסמאות ומייל כניסה">🔑 סיסמה</Link>
+            )}
             {staff.role === "manager" && (
               <>
                 <Link href="/admin/analytics" className="rounded-lg px-2 py-1 font-semibold hover:bg-violet-50 text-slate-700">📊 נתונים</Link>
