@@ -19,7 +19,12 @@ language sql stable security invoker as $$
     'new_critical',      count(*) filter (where urgency = 'critical' and status = 'new'),
     'overdue_critical',  count(*) filter (where urgency = 'critical' and overdue(t)),
     'today_critical',    count(*) filter (where urgency = 'critical' and created_at >= (now() at time zone 'Asia/Jerusalem')::date::timestamp at time zone 'Asia/Jerusalem'),
-    'resolved_critical', count(*) filter (where urgency = 'critical' and status = 'resolved')
+    'resolved_critical', count(*) filter (where urgency = 'critical' and status = 'resolved'),
+    -- managers' tile: average downtime of a critical ticket = SLA hours from opening to closing, last 30 days
+    'avg_resolve_hours_critical',
+      round(avg(sla_hours(id, created_at, closed_at)) filter (where urgency = 'critical' and status = 'resolved' and closed_at >= now() - interval '30 days'), 1),
+    'resolved_critical_30d',
+      count(*) filter (where urgency = 'critical' and status = 'resolved' and closed_at >= now() - interval '30 days')
   )
   from tickets t
   where p_team is null or team = p_team;  -- RLS applies: non-staff get zeros

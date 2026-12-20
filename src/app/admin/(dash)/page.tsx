@@ -20,6 +20,7 @@ type Stats = {
   resolved: number; avg_resolve_hours: number | null;
   /** Critical share of each count (regular = total − critical). */
   new_critical: number; overdue_critical: number; today_critical: number; resolved_critical: number;
+  avg_resolve_hours_critical: number | null; resolved_critical_30d: number;
 };
 
 
@@ -124,7 +125,7 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
   };
 
   const heading =
-    (flag === "critical" ? "פניות קריטיות – " : flag === "regular" ? "פניות רגילות – " : flag === "overdue" ? "חריגות SLA – " : "") +
+    (flag === "critical" ? "פניות קריטיות – " : flag === "regular" ? "פניות רגילות – " : flag === "overdue" ? "נדרש טיפול בדחיפות – " : "") +
     (created === "today" ? "נפתחו היום" :
       status === "open" ? "פניות פתוחות" : status === "closed" ? "פניות שנסגרו" :
       status in STATUSES ? `פניות – ${STATUSES[status as Status]}` : "כל הפניות") +
@@ -146,17 +147,21 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
       </nav>
 
       {stats && (
-        <section className={`grid grid-cols-2 gap-3 md:grid-cols-3 ${isManager ? "xl:grid-cols-9" : "xl:grid-cols-7"}`}>
+        <section className={`grid grid-cols-2 gap-3 md:grid-cols-3 ${isManager ? "xl:grid-cols-5" : "xl:grid-cols-7"}`}>
           <Stat label="פניות פתוחות" value={stats.open} split={[stats.critical_open, stats.open]} {...tile({})} />
           <Stat label="חדשות (לא טופלו)" value={stats.new} split={[stats.new_critical, stats.new]} highlight={stats.new > 0} {...tile({ status: "new" })} />
           <Stat label="קריטיות פתוחות" value={stats.critical_open} danger={stats.critical_open > 0} {...tile({ flag: "critical" })} />
           <Stat label="רגילות פתוחות" value={stats.open - stats.critical_open} {...tile({ flag: "regular" })} />
-          <Stat label="חריגות SLA" sub={slaSub} value={stats.overdue} split={[stats.overdue_critical, stats.overdue]} danger={stats.overdue > 0} {...tile({ flag: "overdue" })} />
+          {/* Managers see the average downtime of work-stopping tickets (next to the handling time) instead of this tile. */}
+          {!isManager && (
+            <Stat label="נדרש טיפול בדחיפות" sub={slaSub} value={stats.overdue} split={[stats.overdue_critical, stats.overdue]} danger={stats.overdue > 0} {...tile({ flag: "overdue" })} />
+          )}
           <Stat label="נפתחו היום" value={stats.today} split={[stats.today_critical, stats.today]} {...tile({ status: "all", created: "today" })} />
           <Stat label="טופלו" sub="היסטוריה – מהאחרונה" value={stats.resolved} split={[stats.resolved_critical, stats.resolved]} {...tile({ status: "resolved" })} />
           {isManager && (
             <>
               <Stat label="זמן טיפול ממוצע · מנהלים" sub="שעות עבודה, 30 י'" value={formatWorkHours(stats.avg_resolve_hours)} href="/admin/analytics?view=handling#drill" />
+              <Stat label="זמן טיפול ממוצע · משביתות" sub={`מפתיחה לסגירה, שעות עבודה · 30 י' · ${stats.resolved_critical_30d} פניות`} value={formatWorkHours(stats.avg_resolve_hours_critical)} />
               <Stat label={`דירוג ממוצע · מנהלים`} sub={`30 י', ${fb?.count ?? 0} דירוגים`} value={fb?.avg_rating != null ? `${fb.avg_rating} ★` : "—"} href="/admin/analytics#feedback" />
             </>
           )}

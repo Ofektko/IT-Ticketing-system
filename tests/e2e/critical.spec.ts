@@ -45,6 +45,9 @@ test.describe("critical vs. regular tickets", () => {
     const m = split.match(/(\d+) קריטיות · (\d+) רגילות/);
     expect(m).not.toBeNull();
     expect(Number(m![1]) + Number(m![2])).toBe(total);
+    // technicians: the SLA-breach tile is labelled "urgent handling required"
+    await page.getByRole("link", { name: /נדרש טיפול בדחיפות/ }).click();
+    await expect(page.getByRole("heading", { name: /נדרש טיפול בדחיפות – פניות פתוחות/ })).toBeVisible();
     await page.getByRole("link", { name: /רגילות פתוחות/ }).click();
     await expect(page.getByRole("heading", { name: /פניות רגילות – פניות פתוחות/ })).toBeVisible();
     await expect(page.locator("tbody tr[data-tone^='critical']")).toHaveCount(0);
@@ -64,6 +67,11 @@ test.describe("analytics split", () => {
     const tech = await signedIn(USERS.bolt);
     const { data: none } = await tech.rpc("analytics_critical", { p_from: today, p_to: today, p_team: null });
     expect(none).toBeNull();
+
+    // manager dashboard: average downtime of critical tickets instead of the SLA-breach tile
+    await page.goto("/admin?team=all");
+    await expect(page.getByText("זמן טיפול ממוצע · משביתות")).toBeVisible();
+    await expect(page.getByText("חריגות SLA", { exact: true })).toHaveCount(0);
 
     await page.goto("/admin/analytics");
     await expect(page.locator("a", { hasText: "פניות שנפתחו" }).first()).toContainText(/\d+ קריטיות · \d+ רגילות/);
