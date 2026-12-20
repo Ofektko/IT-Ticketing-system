@@ -41,3 +41,14 @@ The owner is an Information Systems student; this repo is also a portfolio piece
 3. Test with Playwright (Chromium is pre-installed); wait for `tbody tr td` / real content, not the loading skeleton.
 4. Prod: apply the migration through the Supabase Management API (`/v1/projects/<ref>/database/query`), then commit + push to `main`. Vercel auto-deploys; if the newest deployment isn't the new commit, trigger one via the Vercel API (`v13/deployments` with `gitSource`). Confirm `READY <sha>`.
 5. Commit as the user, committer `Claude <noreply@anthropic.com>`.
+
+## Working from the cloud (no local folder)
+All work runs from the Claude project's cloud container; there is no local checkout to rely on.
+- Local stack: `cp .env.example .env.local`, then paste the keys printed by `npx supabase start` (SMTP_HOST=127.0.0.1, SMTP_PORT=54325). Nothing org-specific is needed locally.
+- Prod steps (Workflow step 4) read these **environment secrets** (Project settings → environment). Never print their values:
+  - `SUPABASE_ACCESS_TOKEN` – Supabase personal access token (Management API, `Authorization: Bearer`).
+  - `SUPABASE_PROJECT_REF` – the prod project ref (the `<ref>` in step 4).
+  - `VERCEL_TOKEN` – Vercel access token (deployments API).
+  - `VERCEL_PROJECT_ID` and `VERCEL_TEAM_ID` (the Vercel project is under a team).
+- If a secret is missing, say so and stop at that step; don't ask for the value in chat.
+- Prod app values (`SUPABASE_SECRET_KEY`, `SMTP_*`, `ORG_*`, `CRON_SECRET`, …) live only in Vercel env vars; the container doesn't need them.
