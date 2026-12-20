@@ -8,14 +8,46 @@ A free-to-run IT service desk for an organization of ~600 employees with an IT d
 It replaces a Google Form + spreadsheet workflow with a real ticket lifecycle:
 **intake → automatic routing → triage & assignment → transfer between teams → resolution or cancellation → requester feedback.**
 
-![Team queue](docs/screenshots/dashboard.png)
+![Technician queue: critical tickets in red, past-target ones in bright red](docs/screenshots/tech-queue.png)
+
+**בקצרה:** טופס פנייה ציבורי בעברית → ניתוב אוטומטי לצוות → תור טכנאים עם SLA בשעות עבודה וסימון תקלות משביתות → סגירה, עדכון במייל ודירוג של הפונה → לוח נתונים למנהלים.
+
+**Stack:** Next.js 16 · Supabase (Postgres + RLS) · Tailwind 4 · Vercel · GitHub Actions CI · Playwright · $0/month.
+
+## Screenshots
+
+> All screenshots use **fictional demo data** on a local stack (`npm run screenshots`). No production or organization data.
+
+**Employees (no login)**
+
+| Request form | Mobile | Tracking page |
+|---|---|---|
+| ![Request form](docs/screenshots/request-form.png) | ![Request form on a phone](docs/screenshots/request-form-mobile.png) | ![Tracking page](docs/screenshots/tracking.png) |
+
+**Technicians:** a clean queue and a ticket page, nothing to configure
+
+| Team queue | Ticket page | Dark mode |
+|---|---|---|
+| ![Technician queue](docs/screenshots/tech-queue.png) | ![Ticket page](docs/screenshots/ticket.png) | ![Dark mode](docs/screenshots/dark-queue.png) |
+
+**Managers:** dashboard tiles, analytics, people and teams
+
+| Dashboard | Analytics |
+|---|---|
+| ![Manager queue](docs/screenshots/manager-queue.png) | ![Analytics](docs/screenshots/analytics.png) |
+
+**Behind the scenes (managers only):** how things are defined
+
+| Users & teams | Settings (response targets, contacts, handlers) |
+|---|---|
+| ![Users and teams](docs/screenshots/staff.png) | ![Settings](docs/screenshots/settings.png) |
 
 ## Features
 
 ### For employees (no login)
 - Hebrew/RTL, mobile-friendly form with **exactly the fields of the organization's existing form**: full name, e-mail (optional, for updates), phone, floor (fixed list), room/area, request type (14 types + "other" with free text), detailed description
-- Optional attachment (image/PDF, max 5 MB). Before the file picker opens, a dialog warns: **"נא לא להעלות צילומים מסווגים"** ("do not upload classified images")
-- A private tracking link that shows live status and messages from IT
+- Optional attachment (image/PDF, max 5 MB).
+- A private, **live** tracking page that updates by itself while it is open (every 10 s, paused while the requester is typing or the tab is hidden): status and progress, replies from IT, a **1–5 star rating** after resolution and a one-click **reopen**
 - E-mails: confirmation on submit, a **1–5 star rating request** when the ticket is resolved, and the **cancellation reason** with a one-click "reopen" when it is cancelled
 
 ### For technicians
@@ -24,9 +56,17 @@ It replaces a Google Form + spreadsheet workflow with a real ticket lifecycle:
 - **Transfer between teams** with a **mandatory note**. The ticket returns to the new team's unassigned queue and that team gets an e-mail
 - **Cancel** with a **mandatory reason**, which is e-mailed to the requester
 - Status, urgency (set by IT during triage) and assignee (limited to the handling team), plus internal notes vs. public replies
-- Full audit timeline and KPI cards per team: open, unhandled, critical, today, resolved in the last 7 days, average resolution time, average rating
-- Critical vs. regular: every count tile (dashboard and analytics) shows its critical / regular split next to the combined total; the queue paints critical tickets red, critical tickets past their SLA target (4 working hours) bright red and sorts them first, and regular tickets past target orange
+- Full audit timeline and KPI cards per team: open, unhandled, today, resolved in the last 7 days, and a tile for tickets that need urgent handling
+- The queue shows work-stopping tickets in red and tickets that need urgent handling in bright red or orange, sorted first. Technicians see no targets or hour definitions, only what needs attention
 - Excel-compatible CSV export
+
+### For managers
+- The same queue for all teams, plus dashboard tiles: every count shows how many of its tickets are **work-stopping**, average handling time (overall and for work-stopping tickets) and average rating
+- Analytics: requests by type, top handlers, SLA compliance, ratings and feedback, reopened tickets, drill-down from any number
+
+### Behind the scenes (managers, Settings and Users & teams)
+- Response targets: work-stopping tickets (default 4 working hours) and routine tickets (default 8). They drive the "needs urgent handling" mark and the compliance figures, and are edited in Settings with no redeploy
+- How times are counted (working hours Sun–Thu, waiting-for-customer excluded), logins, teams, alert mailboxes, routing, handlers and team contact details
 
 ### Roles
 | | Technician | Manager |
@@ -37,10 +77,6 @@ It replaces a Google Form + spreadsheet workflow with a real ticket lifecycle:
 | **Users & teams** screen: create / deactivate logins, roles, teams, alert mailboxes, routing | – | ✓ |
 
 Ratings live in a separate `ticket_feedback` table whose RLS policy allows **managers only**. Technicians get zero rows even when they call the API directly, and they can't promote themselves to manager.
-
-| Request form | Upload warning | Ticket handling | Requester page and rating |
-|---|---|---|---|
-| ![Form](docs/screenshots/request-form.png) | ![Warning](docs/screenshots/upload-warning.png) | ![Ticket](docs/screenshots/ticket.png) | ![Tracking](docs/screenshots/tracking.png) |
 
 ## Tech stack
 
@@ -111,6 +147,10 @@ npm run seed                # test logins + handlers + sample tickets (local URL
 `bolt@test.local` and `cliff@test.local` (team technicians), all with the password `Local-test-pass-1`
 (override with `SEED_PASSWORD`). It is safe to run again and refuses to run against a non-local database.
 
+To regenerate the README screenshots: `npm run build && npm start`, then `npm run screenshots` in another terminal.
+It loads fictional demo tickets ([`scripts/demo/demo-data.sql`](scripts/demo/demo-data.sql), **replaces all local tickets**),
+refuses anything but a local stack, and writes `docs/screenshots/*.png` with Playwright.
+
 ## Tests & CI
 
 | Command | What it checks |
@@ -155,8 +195,8 @@ searchable in the Vercel logs, and never containing names, phones, addresses or 
 ```
 src/
   app/
-    page.tsx, ticket-form.tsx, actions.ts   # request form (+ upload warning) and submit action
-    t/[token]/                              # requester tracking page, rating, reopen
+    page.tsx, ticket-form.tsx, actions.ts   # request form and submit action
+    t/[token]/                              # requester tracking page (live refresh), rating, reopen
     admin/login/                            # technician login
     admin/(dash)/                           # team queues, ticket page, update/transfer/cancel actions
     admin/(dash)/staff/                     # managers: logins, roles, teams, alert mailboxes, routing
@@ -169,4 +209,5 @@ src/
   proxy.ts                                  # guards /admin/*
 supabase/migrations/                        # schema, routing, RLS, triggers, storage
 scripts/add-technician.mjs                  # bootstrap the first manager (CLI)
+scripts/demo/                               # fictional demo data + README screenshot generator
 ```

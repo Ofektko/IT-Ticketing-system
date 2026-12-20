@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireStaff } from "@/lib/auth";
 import { ORG } from "@/lib/org";
 import { formatWorkHours } from "@/lib/duration";
-import { SLA_BREACH_LABEL, slaState, slaSummary, slaTargetsFromRows } from "@/lib/sla";
+import { SLA_BREACH_LABEL, slaState } from "@/lib/sla";
 import { rowTone, ROW_STYLE } from "@/lib/queue";
 import {
   CATEGORIES, categoryLabel, STATUSES, STATUS_BAR, STATUS_STYLE, URGENCY_SHORT, URGENCY_STYLE, OPEN_STATUSES, formatDate,
@@ -90,14 +90,12 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
     .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
 
   const pTeam = team === "all" ? null : team;
-  const [{ data: tickets, count, error }, { data: statsRaw }, { data: fbRaw }, { data: slaRows }] = await Promise.all([
+  const [{ data: tickets, count, error }, { data: statsRaw }, { data: fbRaw }] = await Promise.all([
     query,
     supabase.rpc("ticket_stats", { p_team: pTeam }),
     // Ratings are managers-only (also enforced by RLS on ticket_feedback).
     isManager ? supabase.rpc("feedback_stats", { p_team: pTeam }) : Promise.resolve({ data: null }),
-    supabase.from("sla_targets").select("urgency, hours"),
   ]);
-  const slaSub = slaSummary(slaTargetsFromRows(slaRows));
   if (error) throw error;
   const stats = statsRaw as Stats | null;
   const fb = fbRaw as { avg_rating: number | null; count: number } | null;
@@ -150,11 +148,11 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
         <section className={`grid grid-cols-2 gap-3 md:grid-cols-3 ${isManager ? "xl:grid-cols-4" : "xl:grid-cols-6"}`}>
           {/* Managers see the average downtime of work-stopping tickets (next to the handling time) instead of this tile. For technicians it comes first (rightmost). */}
           {!isManager && (
-            <Stat label={SLA_BREACH_LABEL} sub={slaSub} value={stats.overdue} split={[stats.overdue_critical, stats.overdue]} danger={stats.overdue > 0} {...tile({ flag: "overdue" })} />
+            <Stat label={SLA_BREACH_LABEL} value={stats.overdue} split={[stats.overdue_critical, stats.overdue]} danger={stats.overdue > 0} {...tile({ flag: "overdue" })} />
           )}
           <Stat label="פניות פתוחות" value={stats.open} split={[stats.critical_open, stats.open]} {...tile({})} />
           <Stat label="חדשות (לא טופלו)" value={stats.new} split={[stats.new_critical, stats.new]} highlight={stats.new > 0} {...tile({ status: "new" })} />
-          <Stat label="קריטיות פתוחות" value={stats.critical_open} danger={stats.critical_open > 0} {...tile({ flag: "critical" })} />
+          <Stat label="משביתות פתוחות" value={stats.critical_open} danger={stats.critical_open > 0} {...tile({ flag: "critical" })} />
           <Stat label="נפתחו היום" value={stats.today} split={[stats.today_critical, stats.today]} {...tile({ status: "all", created: "today" })} />
           <Stat label="טופלו" sub="היסטוריה – מהאחרונה" value={stats.resolved} split={[stats.resolved_critical, stats.resolved]} {...tile({ status: "resolved" })} />
           {isManager && (
@@ -244,10 +242,10 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
                       </span>
                     )}
                     {sla === "breached" && (
-                      <span className="badge ms-1 bg-red-100 text-red-800" title={`פתוחה ${formatWorkHours(t.sla_age)} · יעד ${formatWorkHours(t.sla_target)}`}>⏰ {SLA_BREACH_LABEL}</span>
+                      <span className="badge ms-1 bg-red-100 text-red-800" title={`פתוחה ${formatWorkHours(t.sla_age)}`}>⏰ {SLA_BREACH_LABEL}</span>
                     )}
                     {sla === "near" && (
-                      <span className="badge ms-1 bg-amber-100 text-amber-800" title={`פתוחה ${formatWorkHours(t.sla_age)} · יעד ${formatWorkHours(t.sla_target)}`}>⏳ קרובה ליעד</span>
+                      <span className="badge ms-1 bg-amber-100 text-amber-800" title={`פתוחה ${formatWorkHours(t.sla_age)}`}>⏳ קרובה ליעד</span>
                     )}
                   </Td>
                   <Td nowrap>{t.requester_name}</Td>
@@ -300,7 +298,7 @@ const Dash = () => <span className="text-slate-400">—</span>;
 
 function Stat({ label, sub, value, split, highlight, danger, href, on }: {
   label: string; sub?: string; value: number | string; highlight?: boolean; danger?: boolean; href?: string; on?: boolean;
-  /** [critical, total] → "X קריטיות · Y רגילות" under the combined number. */
+  /** [critical, total] → "X משביתות" under the combined number. */
   split?: [number, number];
 }) {
   const body = (
@@ -310,9 +308,7 @@ function Stat({ label, sub, value, split, highlight, danger, href, on }: {
       <p className={`mt-1 text-3xl font-bold ${danger ? "text-red-700" : highlight ? "text-blue-700" : "text-slate-800"}`}>{value}</p>
       {split && (
         <p className="mt-0.5 text-xs font-medium" data-split>
-          <span className={split[0] > 0 ? "text-red-700" : "text-slate-400"}>{split[0]} קריטיות</span>
-          <span className="text-slate-400"> · </span>
-          <span className="text-slate-600">{split[1] - split[0]} רגילות</span>
+          <span className={split[0] > 0 ? "text-red-700" : "text-slate-400"}>{split[0]} משביתות</span>
         </p>
       )}
       {sub && <p className="mt-0.5 text-xs text-slate-400">{sub}</p>}

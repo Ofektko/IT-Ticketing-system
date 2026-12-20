@@ -13,6 +13,7 @@
     "typecheck": "next typegen && tsc --noEmit",
     "env:local": "node scripts/local-env.mjs",
     "seed": "node --env-file=.env.local scripts/seed-local.mjs",
+    "screenshots": "node --env-file=.env.local scripts/demo/screenshots.mjs",
     "test": "npm run test:unit && npm run test:e2e",
     "test:unit": "playwright test -c playwright.unit.config.ts",
     "test:e2e": "playwright test"
