@@ -298,7 +298,7 @@ const Dash = () => <span className="text-slate-400">—</span>;
 
 function Stat({ label, sub, value, split, highlight, danger, href, on }: {
   label: string; sub?: string; value: number | string; highlight?: boolean; danger?: boolean; href?: string; on?: boolean;
-  /** [critical, total] → "X משביתות · Y לא משביתות" under the combined number. */
+  /** [critical, total] → "X משביתות" under the combined number. */
   split?: [number, number];
 }) {
   const body = (
@@ -309,8 +309,6 @@ function Stat({ label, sub, value, split, highlight, danger, href, on }: {
       {split && (
         <p className="mt-0.5 text-xs font-medium" data-split>
           <span className={split[0] > 0 ? "text-red-700" : "text-slate-400"}>{split[0]} משביתות</span>
-          <span className="text-slate-400"> · </span>
-          <span className="text-slate-600">{split[1] - split[0]} לא משביתות</span>
         </p>
       )}
       {sub && <p className="mt-0.5 text-xs text-slate-400">{sub}</p>}

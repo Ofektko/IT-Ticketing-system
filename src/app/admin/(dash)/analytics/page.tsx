@@ -126,9 +126,9 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/admin/
     supabase.rpc("analytics_critical", { p_from: from, p_to: to, p_team: team || null }),
   ]);
   const crit = critRaw as { opened: number; resolved: number; cancelled: number } | null;
-  /** "X משביתות · Y לא משביתות" under a combined count. */
-  const split = (critical: number | undefined, total: number) =>
-    critical == null ? undefined : `${critical.toLocaleString("he-IL")} משביתות · ${(total - critical).toLocaleString("he-IL")} לא משביתות`;
+  /** "X משביתות" under a combined count. */
+  const split = (critical: number | undefined) =>
+    critical == null ? undefined : `${critical.toLocaleString("he-IL")} משביתות`;
   const sla = slaRaw as Sla | null;
   const slaPct = sla ? slaPercent(sla.met, sla.n) : null;
   const drillData = drillRaw as { count: number; list: DrillRow[] } | null;
@@ -204,9 +204,9 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/admin/
       ) : (
         <>
           <section className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-8">
-            <Tile label="פניות שנפתחו" value={a.opened.toLocaleString("he-IL")} sub={split(crit?.opened, a.opened)} href={drill("opened")} active={isOn("opened")} />
-            <Tile label="טופלו" value={a.resolved.toLocaleString("he-IL")} sub={split(crit?.resolved, a.resolved)} href={drill("resolved")} active={isOn("resolved")} />
-            <Tile label="בוטלו" value={a.cancelled.toLocaleString("he-IL")} sub={split(crit?.cancelled, a.cancelled)} href={drill("cancelled")} active={isOn("cancelled")} />
+            <Tile label="פניות שנפתחו" value={a.opened.toLocaleString("he-IL")} sub={split(crit?.opened)} href={drill("opened")} active={isOn("opened")} />
+            <Tile label="טופלו" value={a.resolved.toLocaleString("he-IL")} sub={split(crit?.resolved)} href={drill("resolved")} active={isOn("resolved")} />
+            <Tile label="בוטלו" value={a.cancelled.toLocaleString("he-IL")} sub={split(crit?.cancelled)} href={drill("cancelled")} active={isOn("cancelled")} />
             <Tile
               label="זמן טיפול ממוצע"
               value={formatWorkHours(a.handling.avg)}

@@ -47,7 +47,7 @@ It replaces a Google Form + spreadsheet workflow with a real ticket lifecycle:
 ### For employees (no login)
 - Hebrew/RTL, mobile-friendly form with **exactly the fields of the organization's existing form**: full name, e-mail (optional, for updates), phone, floor (fixed list), room/area, request type (14 types + "other" with free text), detailed description
 - Optional attachment (image/PDF, max 5 MB).
-- A private tracking link that shows live status and messages from IT
+- A private, interactive tracking page: current status and progress, replies from IT, a **1–5 star rating** after resolution and a one-click **reopen**
 - E-mails: confirmation on submit, a **1–5 star rating request** when the ticket is resolved, and the **cancellation reason** with a one-click "reopen" when it is cancelled
 
 ### For technicians
@@ -61,7 +61,7 @@ It replaces a Google Form + spreadsheet workflow with a real ticket lifecycle:
 - Excel-compatible CSV export
 
 ### For managers
-- The same queue for all teams, plus dashboard tiles: every count shows its **work-stopping / not work-stopping** split, average handling time (overall and for work-stopping tickets) and average rating
+- The same queue for all teams, plus dashboard tiles: every count shows how many of its tickets are **work-stopping**, average handling time (overall and for work-stopping tickets) and average rating
 - Analytics: requests by type, top handlers, SLA compliance, ratings and feedback, reopened tickets, drill-down from any number
 
 ### Behind the scenes (managers, Settings and Users & teams)

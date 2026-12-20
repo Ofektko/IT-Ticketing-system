@@ -76,12 +76,17 @@ const table = (page) => page.locator("tbody tr td").first().waitFor();
   await shot(page, "request-form-mobile");
   await ctx.close();
 }
-// Requester tracking page
+// Requester tracking page: a ticket in progress (updates from IT) and a resolved one (rating form)
 {
-  const [, token] = ticketId("050-0000101");
-  const { ctx, page } = await session(null);
-  await page.goto(`${BASE}/t/${token}`);
-  await shot(page, "tracking", { clip: { x: 0, y: 0, width: 1440, height: 580 } });
+  const ctx = await browser.newContext({ ...ctxOpts, viewport: { width: 760, height: 800 } });
+  const page = await ctx.newPage();
+  for (const [phone, name] of [["050-0000101", "tracking"], ["050-0000121", "tracking-rating"]]) {
+    const [, token] = ticketId(phone);
+    await page.goto(`${BASE}/t/${token}`);
+    await page.waitForLoadState("networkidle");
+    await page.screenshot({ path: `${OUT}/${name}.png`, fullPage: true });
+    console.log(`✓ ${name}.png`);
+  }
   await ctx.close();
 }
 // Technician: own team's queue
@@ -115,3 +120,5 @@ const table = (page) => page.locator("tbody tr td").first().waitFor();
   await ctx.close();
 }
 await browser.close();
+// The demo data replaces the seed handlers: restore them so the e2e tests keep working.
+execFileSync("node", ["--env-file=.env.local", "scripts/seed-local.mjs"], { stdio: "ignore" });

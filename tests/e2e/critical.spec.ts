@@ -37,14 +37,15 @@ test.describe("critical vs. regular tickets", () => {
       expect(typeof stats[k]).toBe("number");
     }
 
-    // Other tests add tickets in parallel, so check the page against itself: critical + regular = total.
+    // Other tests add tickets in parallel, so check the page against itself: work-stopping count <= total.
     await page.goto("/admin?team=all");
     const openTile = page.locator("a", { hasText: "פניות פתוחות" }).first();
     const total = Number(await openTile.locator("p").nth(1).textContent());
     const split = (await openTile.locator("[data-split]").textContent()) ?? "";
-    const m = split.match(/(\d+) משביתות · (\d+) לא משביתות/);
+    const m = split.match(/^(\d+) משביתות$/);
     expect(m).not.toBeNull();
-    expect(Number(m![1]) + Number(m![2])).toBe(total);
+    expect(Number(m![1])).toBeLessThanOrEqual(total);
+    expect(split).not.toContain("לא משביתות");
     // technicians: the SLA-breach tile is labelled "urgent handling required"
     await page.getByRole("link", { name: /נדרש טיפול בדחיפות/ }).click();
     await expect(page.getByRole("heading", { name: /נדרש טיפול בדחיפות – פניות פתוחות/ })).toBeVisible();
@@ -77,6 +78,6 @@ test.describe("analytics split", () => {
     await expect(page.getByText("חריגות SLA", { exact: true })).toHaveCount(0);
 
     await page.goto("/admin/analytics");
-    await expect(page.locator("a", { hasText: "פניות שנפתחו" }).first()).toContainText(/\d+ משביתות · \d+ לא משביתות/);
+    await expect(page.locator("a", { hasText: "פניות שנפתחו" }).first()).toContainText(/\d+ משביתות/);
   });
 });
