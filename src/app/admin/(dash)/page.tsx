@@ -4,6 +4,7 @@ import { requireStaff } from "@/lib/auth";
 import { ORG } from "@/lib/org";
 import { formatWorkHours } from "@/lib/duration";
 import { SLA_BREACH_LABEL, slaState, slaSummary, slaTargetsFromRows } from "@/lib/sla";
+import { rowTone, ROW_STYLE } from "@/lib/queue";
 import {
   CATEGORIES, categoryLabel, STATUSES, STATUS_BAR, STATUS_STYLE, URGENCY_SHORT, URGENCY_STYLE, OPEN_STATUSES, formatDate,
   type Status, type Urgency,
@@ -17,7 +18,11 @@ const NOTE_KINDS = ["note", "reply", "transfer", "cancel", "reopen"];
 type Stats = {
   open: number; new: number; critical_open: number; overdue: number; today: number;
   resolved: number; avg_resolve_hours: number | null;
+  /** Critical share of each count (regular = total − critical). */
+  new_critical: number; overdue_critical: number; today_critical: number; resolved_critical: number;
+  avg_resolve_hours_critical: number | null; resolved_critical_30d: number;
 };
+
 
 /** Start of today in Israel, as an ISO timestamp. */
 function startOfTodayIL() {
@@ -45,7 +50,7 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
   const category = one("category");
   const floor = one("floor");
   const assignee = one("assignee");
-  const flag = ["critical", "overdue"].includes(one("flag")) ? one("flag") : "";
+  const flag = ["critical", "regular", "overdue"].includes(one("flag")) ? one("flag") : "";
   const created = one("created") === "today" ? "today" : "";
   const q = one("q").replace(/[%,()*\\]/g, " ").trim().slice(0, 80);
   const page = Math.max(1, Number(one("page")) || 1);
@@ -62,6 +67,7 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
   else if (status === "closed") query = query.in("status", ["resolved", "cancelled"]);
   else if (status in STATUSES) query = query.eq("status", status);
   if (flag === "critical") query = query.eq("urgency", "critical");
+  if (flag === "regular") query = query.neq("urgency", "critical");
   if (flag === "overdue") query = query.eq("overdue", true);
   if (created === "today") query = query.gte("created_at", startOfTodayIL());
   if (category in CATEGORIES) query = query.eq("category", category);
@@ -75,7 +81,8 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
           `requester_name.ilike.%${q}%,requester_phone.ilike.%${q}%,room.ilike.%${q}%,description.ilike.%${q}%`,
         );
   }
-  if (status === "open") query = query.order("urgency", { ascending: false });
+  // open queue: critical first, and within each urgency the ones past their SLA target first
+  if (status === "open") query = query.order("urgency", { ascending: false }).order("overdue", { ascending: false });
   // closed lists = history: most recently closed first
   if (["resolved", "cancelled", "closed"].includes(status)) query = query.order("closed_at", { ascending: false, nullsFirst: false });
   query = query
@@ -118,7 +125,7 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
   };
 
   const heading =
-    (flag === "critical" ? "פניות קריטיות – " : flag === "overdue" ? `${SLA_BREACH_LABEL} – ` : "") +
+    (flag === "critical" ? "פניות קריטיות – " : flag === "regular" ? "פניות רגילות – " : flag === "overdue" ? `${SLA_BREACH_LABEL} – ` : "") +
     (created === "today" ? "נפתחו היום" :
       status === "open" ? "פניות פתוחות" : status === "closed" ? "פניות שנסגרו" :
       status in STATUSES ? `פניות – ${STATUSES[status as Status]}` : "כל הפניות") +
@@ -140,16 +147,20 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
       </nav>
 
       {stats && (
-        <section className={`grid grid-cols-2 gap-3 md:grid-cols-3 ${isManager ? "xl:grid-cols-8" : "xl:grid-cols-6"}`}>
-          <Stat label="פניות פתוחות" value={stats.open} {...tile({})} />
-          <Stat label="חדשות (לא טופלו)" value={stats.new} highlight={stats.new > 0} {...tile({ status: "new" })} />
+        <section className={`grid grid-cols-2 gap-3 md:grid-cols-3 ${isManager ? "xl:grid-cols-4" : "xl:grid-cols-6"}`}>
+          {/* Managers see the average downtime of work-stopping tickets (next to the handling time) instead of this tile. For technicians it comes first (rightmost). */}
+          {!isManager && (
+            <Stat label={SLA_BREACH_LABEL} sub={slaSub} value={stats.overdue} split={[stats.overdue_critical, stats.overdue]} danger={stats.overdue > 0} {...tile({ flag: "overdue" })} />
+          )}
+          <Stat label="פניות פתוחות" value={stats.open} split={[stats.critical_open, stats.open]} {...tile({})} />
+          <Stat label="חדשות (לא טופלו)" value={stats.new} split={[stats.new_critical, stats.new]} highlight={stats.new > 0} {...tile({ status: "new" })} />
           <Stat label="קריטיות פתוחות" value={stats.critical_open} danger={stats.critical_open > 0} {...tile({ flag: "critical" })} />
-          <Stat label={SLA_BREACH_LABEL} sub={slaSub} value={stats.overdue} danger={stats.overdue > 0} {...tile({ flag: "overdue" })} />
-          <Stat label="נפתחו היום" value={stats.today} {...tile({ status: "all", created: "today" })} />
-          <Stat label="טופלו" sub="היסטוריה – מהאחרונה" value={stats.resolved} {...tile({ status: "resolved" })} />
+          <Stat label="נפתחו היום" value={stats.today} split={[stats.today_critical, stats.today]} {...tile({ status: "all", created: "today" })} />
+          <Stat label="טופלו" sub="היסטוריה – מהאחרונה" value={stats.resolved} split={[stats.resolved_critical, stats.resolved]} {...tile({ status: "resolved" })} />
           {isManager && (
             <>
               <Stat label="זמן טיפול ממוצע · מנהלים" sub="שעות עבודה, 30 י'" value={formatWorkHours(stats.avg_resolve_hours)} href="/admin/analytics?view=handling#drill" />
+              <Stat label="זמן טיפול ממוצע · משביתות" sub={`מפתיחה לסגירה, שעות עבודה · 30 י' · ${stats.resolved_critical_30d} פניות`} value={formatWorkHours(stats.avg_resolve_hours_critical)} />
               <Stat label={`דירוג ממוצע · מנהלים`} sub={`30 י', ${fb?.count ?? 0} דירוגים`} value={fb?.avg_rating != null ? `${fb.avg_rating} ★` : "—"} href="/admin/analytics#feedback" />
             </>
           )}
@@ -181,7 +192,9 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
           <Link href={href({ flag: "", created: "", status: "open" })} className="rounded-full bg-slate-100 px-3 py-1 text-sm font-semibold text-slate-700 hover:bg-slate-200">✕ ניקוי</Link>
         )}
         <span className="ms-auto flex items-center gap-1.5 text-xs text-slate-500">
-          <span className="inline-block h-3 w-3 rounded-sm bg-red-100 ring-1 ring-red-300" /> קריטית / {SLA_BREACH_LABEL}
+          <span className="inline-block h-3 w-3 rounded-sm bg-red-100 ring-1 ring-red-300" /> קריטית
+          <span className="ms-2 inline-block h-3 w-3 rounded-sm bg-red-600" /> קריטית · {SLA_BREACH_LABEL}
+          <span className="ms-2 inline-block h-3 w-3 rounded-sm bg-orange-100 ring-1 ring-orange-300" /> רגילה · {SLA_BREACH_LABEL}
         </span>
       </div>
 
@@ -211,12 +224,13 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
               const link = `/admin/tickets/${t.id}`;
               const note = latestNote.get(t.id);
               const isOpen = OPEN_STATUSES.includes(t.status as Status);
-              const red = isOpen && (urgency === "critical" || !!t.overdue);
               const sla = slaState(t.status as Status, t.sla_age, t.sla_target);
+              const tone = rowTone(isOpen, urgency === "critical", sla === "breached");
               return (
                 <tr
                   key={t.id}
-                  className={`align-top transition ${red ? "bg-red-50 shadow-[inset_-4px_0_0_var(--color-red-500)] hover:bg-red-100" : "hover:bg-violet-50/40"}`}
+                  data-tone={tone ?? undefined}
+                  className={`align-top transition ${tone ? ROW_STYLE[tone] : "hover:bg-violet-50/40"}`}
                 >
                   <Td nowrap>
                     <span className={`me-2 inline-block h-2 w-2 rounded-full ${STATUS_BAR[t.status as Status]}`} />
@@ -284,14 +298,23 @@ const Td = ({ children, nowrap, muted }: { children: React.ReactNode; nowrap?: b
 );
 const Dash = () => <span className="text-slate-400">—</span>;
 
-function Stat({ label, sub, value, highlight, danger, href, on }: {
+function Stat({ label, sub, value, split, highlight, danger, href, on }: {
   label: string; sub?: string; value: number | string; highlight?: boolean; danger?: boolean; href?: string; on?: boolean;
+  /** [critical, total] → "X קריטיות · Y רגילות" under the combined number. */
+  split?: [number, number];
 }) {
   const body = (
     <>
       <span className={`absolute inset-y-0 right-0 w-1 ${danger ? "bg-red-500" : highlight ? "bg-blue-500" : "bg-slate-200"}`} />
       <p className="text-xs font-medium text-slate-500">{label}</p>
       <p className={`mt-1 text-3xl font-bold ${danger ? "text-red-700" : highlight ? "text-blue-700" : "text-slate-800"}`}>{value}</p>
+      {split && (
+        <p className="mt-0.5 text-xs font-medium" data-split>
+          <span className={split[0] > 0 ? "text-red-700" : "text-slate-400"}>{split[0]} קריטיות</span>
+          <span className="text-slate-400"> · </span>
+          <span className="text-slate-600">{split[1] - split[0]} רגילות</span>
+        </p>
+      )}
       {sub && <p className="mt-0.5 text-xs text-slate-400">{sub}</p>}
       {href && <span className={`absolute top-3 left-3 text-xs ${on ? "text-violet-600" : "text-slate-300 group-hover:text-violet-500"}`}>{on ? "●" : "↙"}</span>}
     </>

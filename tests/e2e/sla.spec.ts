@@ -34,7 +34,9 @@ test.describe("SLA targets (work-stopping / routine)", () => {
     expect((await slaOf(waiting.id)).overdue).toBe(false);
   });
 
-  test("the queue marks a breached ticket", async ({ page }) => {
+  test("the queue marks a breached ticket", async ({ browser }) => {
+    // the SLA-breach tile is on the technicians' dashboard (managers see critical downtime there instead)
+    const page = await (await browser.newContext({ storageState: authFile("bolt") })).newPage();
     const name = uniq("SLA");
     await createTicket({ requester_name: name, urgency: "normal", created_at: MONTH_AGO });
     await page.goto(`/admin?team=all&q=${encodeURIComponent(name)}`);
