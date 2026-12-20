@@ -1,15 +1,15 @@
 import { expect, test } from "@playwright/test";
 import { DEFAULT_SLA_TARGETS, slaClass, slaPercent, slaState, slaSummary, slaTargetsFromRows } from "@/lib/sla";
 
-test("two SLA classes: critical 4 working hours, routine 2 working days", () => {
-  expect(DEFAULT_SLA_TARGETS).toEqual({ critical: 4, routine: 16 });
+test("two SLA classes: critical 4 working hours, routine 1 working day", () => {
+  expect(DEFAULT_SLA_TARGETS).toEqual({ critical: 4, routine: 8 });
   expect(slaClass("critical")).toBe("critical");
   for (const u of ["high", "normal", "low"]) expect(slaClass(u)).toBe("routine");
 });
 
 test("slaTargetsFromRows reads the critical and normal rows, with defaults", () => {
   expect(slaTargetsFromRows([{ urgency: "critical", hours: "3.5" }, { urgency: "normal", hours: 20 }])).toEqual({ critical: 3.5, routine: 20 });
-  expect(slaTargetsFromRows(null)).toEqual({ critical: 4, routine: 16 });
+  expect(slaTargetsFromRows(null)).toEqual({ critical: 4, routine: 8 });
 });
 
 test("slaState: breached, near and fine", () => {
@@ -34,6 +34,6 @@ test("slaPercent", () => {
 });
 
 test("slaSummary", () => {
-  expect(slaSummary({ critical: 4, routine: 16 })).toBe("משביתה 4 ש' · שגרתית 16 ש'");
+  expect(slaSummary({ critical: 4, routine: 8 })).toBe("משביתה 4 ש' · שגרתית 8 ש'");
   expect(slaSummary({ critical: 2.5, routine: 8 })).toBe("משביתה 2.5 ש' · שגרתית 8 ש'");
 });

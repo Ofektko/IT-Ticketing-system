@@ -16,7 +16,7 @@ test.describe("SLA targets (work-stopping / routine)", () => {
   test.describe.configure({ mode: "serial" });
   test.use({ storageState: authFile("manager") });
 
-  test("critical tickets get 4 working hours, every other urgency 16", async () => {
+  test("critical tickets get 4 working hours, every other urgency 8", async () => {
     const fresh = await createTicket({ urgency: "critical" });
     expect(await slaOf(fresh.id)).toMatchObject({ overdue: false, sla_target: 4 });
 
@@ -25,7 +25,7 @@ test.describe("SLA targets (work-stopping / routine)", () => {
 
     for (const urgency of ["high", "normal", "low"]) {
       const old = await createTicket({ urgency, created_at: MONTH_AGO });
-      expect(await slaOf(old.id)).toMatchObject({ overdue: true, sla_target: 16 });
+      expect(await slaOf(old.id)).toMatchObject({ overdue: true, sla_target: 8 });
     }
 
     // Waiting for the customer stops the clock: never "overdue".
@@ -40,7 +40,7 @@ test.describe("SLA targets (work-stopping / routine)", () => {
     await page.goto(`/admin?team=all&q=${encodeURIComponent(name)}`);
     const row = page.locator("tbody tr").filter({ hasText: name });
     await expect(row.getByText("⏰ נדרש טיפול בדחיפות")).toBeVisible();
-    await expect(page.getByText("משביתה 4 ש' · שגרתית 16 ש'")).toBeVisible();
+    await expect(page.getByText("משביתה 4 ש' · שגרתית 8 ש'")).toBeVisible();
   });
 
   test("a manager edits the targets in Settings; technicians can't", async ({ page }) => {
@@ -52,7 +52,7 @@ test.describe("SLA targets (work-stopping / routine)", () => {
     expect(data?.map((r) => [r.urgency, Number(r.hours)])).toEqual([["normal", 20], ["critical", 4]]);
     const t = await createTicket({ urgency: "low" });
     expect((await slaOf(t.id)).sla_target).toBe(20); // routine covers every non-critical urgency
-    await admin().from("sla_targets").update({ hours: 16 }).eq("urgency", "normal"); // restore the default
+    await admin().from("sla_targets").update({ hours: 8 }).eq("urgency", "normal"); // restore the default
 
     const tech = await signedIn(USERS.bolt);
     const { data: changed } = await tech.from("sla_targets").update({ hours: 1 }).eq("urgency", "normal").select();
