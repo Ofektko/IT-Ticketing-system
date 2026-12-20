@@ -22,6 +22,7 @@ export default async function DashLayout({ children }: LayoutProps<"/admin">) {
             {staff.role === "manager" && (
               <>
                 <Link href="/admin/analytics" className="rounded-lg px-2 py-1 font-semibold hover:bg-violet-50 text-slate-700">📊 נתונים</Link>
+                <Link href="/admin/staff" className="rounded-lg px-2 py-1 font-semibold hover:bg-violet-50 text-slate-700">👥 משתמשים</Link>
                 <Link href="/admin/handlers" className="rounded-lg px-2 py-1 font-semibold hover:bg-violet-50 text-slate-700">⚙️ הגדרות</Link>
                 <span className="badge hidden bg-amber-300 text-amber-950 sm:inline-flex">מנהל</span>
               </>

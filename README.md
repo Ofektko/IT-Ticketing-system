@@ -17,7 +17,7 @@ It replaces a Google Form + spreadsheet workflow with a real ticket lifecycle:
 - E-mails: confirmation on submit, a **1–5 star rating request** when the ticket is resolved, and the **cancellation reason** with a one-click "reopen" when it is cancelled
 
 ### For technicians
-- **Automatic routing:** every request type maps to a team (`category_routing` table). Changing the routing is one SQL `UPDATE`, with no redeploy
+- **Automatic routing:** every request type maps to a team (`category_routing` table). Managers change it on the **Users & teams** screen, with no redeploy
 - **Team queues:** "פניות פתוחות צוות Bolt / Cliff / כל הצוותים". Each technician lands on their own team's queue, with these columns: last update, status, opened, room, floor, phone, name, description, request type, ticket ID, latest note, team, assignee
 - **Transfer between teams** with a **mandatory note**. The ticket returns to the new team's unassigned queue and that team gets an e-mail
 - **Cancel** with a **mandatory reason**, which is e-mailed to the requester
@@ -30,7 +30,8 @@ It replaces a Google Form + spreadsheet workflow with a real ticket lifecycle:
 |---|---|---|
 | Team queues, handle / transfer / cancel tickets | ✓ | ✓ |
 | Requester **ratings and feedback** (ticket page, KPI, export) | – | ✓ |
-| Analytics dashboard (roadmap) | – | ✓ |
+| Analytics dashboard | – | ✓ |
+| **Users & teams** screen: create / deactivate logins, roles, teams, alert mailboxes, routing | – | ✓ |
 
 Ratings live in a separate `ticket_feedback` table whose RLS policy allows **managers only**. Technicians get zero rows even when they call the API directly, and they can't promote themselves to manager.
 
@@ -99,24 +100,19 @@ npm run dev                 # http://localhost:3000  ·  dashboard: /admin
 1. **Supabase:** create a free project.
    - Apply the schema with `npx supabase link --project-ref <ref>` and then `npx supabase db push`.
    - **Authentication → Sign In / Providers → disable "Allow new users to sign up".**
-   - Set the team mailboxes in the SQL editor:
-     ```sql
-     update teams set notify_email = 'bolt-team@example.com'  where slug = 'bolt';
-     update teams set notify_email = 'cliff-team@example.com' where slug = 'cliff';
-     ```
 2. **E-mail:** create a dedicated mailbox, e.g. a new Gmail account. Turn on 2-Step Verification and create an **App Password**.
    Then set `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=465`, `SMTP_SECURE=true`, `SMTP_USER`, `SMTP_PASS` and `MAIL_FROM`.
 3. **Vercel:** import the repo and set all variables from `.env.example`, including the `ORG_*` ones and `NEXT_PUBLIC_SITE_URL`.
-4. **Staff:** `npm run add-tech -- <email> <password> "<name>" <bolt|cliff|-> [tech|manager]`, run with production values in `.env.local`.
+4. **First manager:** `npm run add-tech -- <email> <password> "<name>" - manager`, run once with production values in `.env.local`. Everything else (more logins, team names, alert mailboxes, routing) is done in the app at `/admin/staff`.
 
 > Free-tier limits change, so check the providers' current numbers. A personal Gmail account can send a few hundred e-mails a day, which comfortably covers this organization's volume.
 
 ## Roadmap
 
-- [ ] **Analytics dashboard (managers only):** resolved tickets by request type and by technician, averages (resolution time, first response, rating), most common request types, trends over time. The schema already records everything this needs: `team`, `assigned_to`, `category`, `first_response_at`, `resolved_at`, `closed_at`, ratings in `ticket_feedback`, and transfers in `ticket_events`
-- [ ] Import historical tickets from the existing Google Forms responses (CSV)
-- [ ] SLA targets per urgency with breach highlighting
-- [ ] Admin screen for technicians, teams and routing (today: script + SQL)
+- [x] Analytics dashboard (managers only)
+- [x] Import historical tickets from the existing Google Forms responses
+- [x] SLA in business hours with overdue highlighting
+- [x] Admin screen for logins, teams and routing (`/admin/staff`)
 
 ## Project structure
 
@@ -127,6 +123,7 @@ src/
     t/[token]/                              # requester tracking page, rating, reopen
     admin/login/                            # technician login
     admin/(dash)/                           # team queues, ticket page, update/transfer/cancel actions
+    admin/(dash)/staff/                     # managers: logins, roles, teams, alert mailboxes, routing
     admin/export/route.ts                   # CSV export
   lib/
     supabase/{server,admin,proxy}.ts        # RLS client, server-only privileged client, session refresh
@@ -135,5 +132,5 @@ src/
     org.ts, constants.ts, validation.ts, rate-limit.ts
   proxy.ts                                  # guards /admin/*
 supabase/migrations/                        # schema, routing, RLS, triggers, storage
-scripts/add-technician.mjs
+scripts/add-technician.mjs                  # bootstrap the first manager (CLI)
 ```

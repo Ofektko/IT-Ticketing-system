@@ -132,3 +132,47 @@ export const emailChangeSchema = z.object({
   current: z.string().min(1, "נא להזין את הסיסמה הנוכחית"),
   email: z.email("כתובת מייל לא תקינה").max(200).transform((v) => v.trim().toLowerCase()),
 });
+
+// ---------- Admin: logins, teams, routing (managers only) ----------
+const TEAM_SLUG = /^[a-z][a-z0-9-]{1,19}$/;
+const teamRef = z
+  .string()
+  .trim()
+  .transform((v) => (v === "" || v === "-" ? null : v))
+  .refine((v) => v === null || TEAM_SLUG.test(v), "צוות לא תקין");
+const staffName = z.string().trim().min(2, "שם קצר מדי").max(80, "שם ארוך מדי");
+const staffRole = z.enum(["tech", "manager"], "תפקיד לא תקין");
+
+/** Comma-separated mailboxes that get "new ticket" e-mails; empty = none. */
+const notifyEmails = z
+  .string()
+  .trim()
+  .max(500, "רשימת המיילים ארוכה מדי")
+  .transform((v) => v.split(/[,;\s]+/).filter(Boolean).map((e) => e.toLowerCase()))
+  .refine((list) => list.every((e) => z.email().safeParse(e).success), "אחת מכתובות המייל לא תקינה")
+  .transform((list) => (list.length ? [...new Set(list)].join(", ") : null));
+
+export const newStaffSchema = z
+  .object({
+    email: z.email("כתובת מייל לא תקינה").max(200).transform((v) => v.trim().toLowerCase()),
+    full_name: staffName,
+    team: teamRef,
+    role: staffRole,
+    password: z.string().min(10, "הסיסמה חייבת להכיל לפחות 10 תווים").max(72, "הסיסמה ארוכה מדי"),
+    current: z.string().min(1, "נא להזין את הסיסמה שלך לאימות"),
+  });
+
+export const staffEditSchema = z.object({ full_name: staffName, team: teamRef });
+
+export const staffRoleSchema = z.object({
+  role: staffRole,
+  current: z.string().min(1, "נא להזין את הסיסמה שלך לאימות"),
+});
+
+export const newTeamSchema = z.object({
+  slug: z.string().trim().toLowerCase().regex(TEAM_SLUG, "מזהה צוות: 2–20 אותיות באנגלית קטנות, ספרות או מקף, מתחיל באות"),
+  name: z.string().trim().min(1, "נא להזין שם צוות").max(40, "שם ארוך מדי"),
+  notify_email: notifyEmails,
+});
+
+export const teamEditSchema = newTeamSchema.omit({ slug: true });
