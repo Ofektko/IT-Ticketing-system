@@ -53,10 +53,10 @@ if (!count) {
     urgency: "normal", work_stopped: false, details: null,
   };
   const { error } = await db.from("tickets").insert([
-    { ...base, requester_name: "Seed Requester A", category: "printer", description: "המדפסת בחדר לא מדפיסה" },
-    { ...base, requester_name: "Seed Requester B", category: "no_network", description: "אין רשת בעמדה", urgency: "critical", work_stopped: true },
-    { ...base, requester_name: "Seed Requester C", category: "software_install", description: "התקנת תוכנה לעמדה חדשה", details: { network: "Test net", software: "Test app" } },
-    { ...base, requester_name: "Seed Requester D", requester_email: "requester-d@test.local", category: "screen", description: "המסך מהבהב לסירוגין" },
+    { ...base, requester_name: "Seed Requester A", category: "printer", description: "The printer in the room does not print" },
+    { ...base, requester_name: "Seed Requester B", category: "no_network", description: "No network at the workstation", urgency: "critical", work_stopped: true },
+    { ...base, requester_name: "Seed Requester C", category: "software_install", description: "Install software on a new workstation", details: { network: "Test net", software: "Test app" } },
+    { ...base, requester_name: "Seed Requester D", requester_email: "requester-d@test.local", category: "screen", description: "The monitor flickers on and off" },
   ]);
   if (error) throw error;
 }

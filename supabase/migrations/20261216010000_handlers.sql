@@ -1,4 +1,4 @@
--- Handlers ("גורם מטפל") are a managed list of names, separate from logins.
+-- Handlers ("assignee" in the UI) are a managed list of names, separate from logins.
 -- Logins can be personal or shared (e.g. one account for the whole section);
 -- the handler is whoever is picked on the ticket. Names are entered by managers
 -- in the app, so no personal e-mail addresses are needed.
