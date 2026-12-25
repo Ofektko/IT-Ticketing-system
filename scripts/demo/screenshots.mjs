@@ -1,4 +1,5 @@
 // Regenerates the README screenshots (docs/screenshots/) from fictional demo data.
+// The app is in Hebrew; the screenshots show it in English (see english.mjs). The app itself is not changed.
 // LOCAL STACK ONLY: refuses any non-local database, and replaces every ticket in it.
 //
 //   npm run db:start && npm run env:local && npm run seed
@@ -7,6 +8,7 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { chromium } from "@playwright/test";
+import { assertEnglish, toEnglish } from "./english.mjs";
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 const DB_URL = process.env.DEMO_DB_URL || "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
@@ -37,10 +39,12 @@ const ticketId = (phone) =>
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const viewport = { width: 1440, height: 900 };
-const ctxOpts = { viewport, deviceScaleFactor: 2, locale: "he-IL", timezoneId: "Asia/Jerusalem" };
+const QUEUE = { width: 1700, height: 1000 }; // wide enough for every column of the queue
+const ctxOpts = { viewport, deviceScaleFactor: 2, locale: "en-GB", timezoneId: "Asia/Jerusalem" };
 
 async function shot(page, name, opts = {}) {
   await page.waitForLoadState("networkidle");
+  await toEnglish(page);
   await page.screenshot({ path: `${OUT}/${name}.png`, ...opts });
   console.log(`✓ ${name}.png`);
 }
@@ -83,9 +87,7 @@ const table = (page) => page.locator("tbody tr td").first().waitFor();
   for (const [phone, name] of [["050-0000101", "tracking"], ["050-0000121", "tracking-rating"]]) {
     const [, token] = ticketId(phone);
     await page.goto(`${BASE}/t/${token}`);
-    await page.waitForLoadState("networkidle");
-    await page.screenshot({ path: `${OUT}/${name}.png`, fullPage: true });
-    console.log(`✓ ${name}.png`);
+    await shot(page, name, { fullPage: true });
   }
   await ctx.close();
 }
@@ -96,10 +98,12 @@ const table = (page) => page.locator("tbody tr td").first().waitFor();
   const [id, token] = ticketId("050-0000103");
   await page.goto(`${BASE}/t/${token}`);
   await page.waitForLoadState("networkidle");
+  await toEnglish(page);
   await page.screenshot({ path: "/tmp/live-1.png" });
-  const body = "הטכנאי בדרך אליכם, צפי הגעה בעוד כ-10 דקות.";
+  const body = "A technician is on the way, arriving in about 10 minutes.";
   execFileSync("psql", ["-q", "-c", `insert into ticket_events (ticket_id, kind, body, is_public) values (${id}, 'reply', '${body}', true)`, DB_URL]);
   await page.getByText(body).waitFor({ timeout: 25_000 }); // appears without any reload or click
+  await assertEnglish(page);
   await page.screenshot({ path: "/tmp/live-2.png" });
   await ctx.close();
   execFileSync("python3", ["scripts/demo/make-live-gif.py", "/tmp/live-1.png", "/tmp/live-2.png", `${OUT}/tracking-live.gif`]);
@@ -109,7 +113,9 @@ const table = (page) => page.locator("tbody tr td").first().waitFor();
 {
   const { ctx, page } = await session("bolt@test.local");
   await table(page);
+  await page.setViewportSize(QUEUE);
   await shot(page, "tech-queue");
+  await page.setViewportSize(viewport);
   const [id] = ticketId("050-0000101");
   await page.goto(`${BASE}/admin/tickets/${id}`);
   await shot(page, "ticket", { fullPage: true, clip: { x: 0, y: 0, width: 1440, height: 1250 } });
@@ -119,7 +125,9 @@ const table = (page) => page.locator("tbody tr td").first().waitFor();
 {
   const { ctx, page } = await session("mgr@test.local");
   await table(page);
+  await page.setViewportSize(QUEUE);
   await shot(page, "manager-queue");
+  await page.setViewportSize(viewport);
   await page.goto(`${BASE}/admin/analytics`);
   await shot(page, "analytics", { fullPage: true, clip: { x: 0, y: 0, width: 1440, height: 1250 } });
   await page.goto(`${BASE}/admin/staff`);
@@ -132,6 +140,7 @@ const table = (page) => page.locator("tbody tr td").first().waitFor();
 {
   const { ctx, page } = await session("cliff@test.local", { dark: true });
   await table(page);
+  await page.setViewportSize(QUEUE);
   await shot(page, "dark-queue");
   await ctx.close();
 }

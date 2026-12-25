@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/Ofektko/IT-Ticketing-system/actions/workflows/ci.yml/badge.svg)](https://github.com/Ofektko/IT-Ticketing-system/actions/workflows/ci.yml)
 
-> מערכת לניהול פניות IT: עובדים פותחים פנייה בטופס פשוט (בלי הזדהות), הפנייה מנותבת אוטומטית לצוות המתאים, והטכנאים מנהלים, מעבירים ומסיימים אותה מלוח בקרה מאובטח. הפונה מקבל עדכונים במייל.
+> An IT help desk: employees open a ticket in a simple form (no login), it is routed automatically to the right team, and technicians handle, transfer and close it from a secure dashboard. The requester gets updates by e-mail.
 
 A free-to-run IT service desk for an organization of ~600 employees with an IT department split into **two teams**.
 It replaces a Google Form + spreadsheet workflow with a real ticket lifecycle:
@@ -10,13 +10,14 @@ It replaces a Google Form + spreadsheet workflow with a real ticket lifecycle:
 
 ![Technician queue: critical tickets in red, past-target ones in bright red](docs/screenshots/tech-queue.png)
 
-**בקצרה:** טופס פנייה ציבורי בעברית → ניתוב אוטומטי לצוות → תור טכנאים עם SLA בשעות עבודה וסימון תקלות משביתות → סגירה, עדכון במייל ודירוג של הפונה → לוח נתונים למנהלים.
+**In short:** public request form → automatic routing to a team → technician queue with a working-hours SLA and work-stopping alerts → resolution, e-mail update and requester rating → analytics for managers.
 
 **Stack:** Next.js 16 · Supabase (Postgres + RLS) · Tailwind 4 · Vercel · GitHub Actions CI · Playwright · $0/month.
 
 ## Screenshots
 
-> All screenshots use **fictional demo data** on a local stack (`npm run screenshots`). No production or organization data.
+> The live app is in **Hebrew (right-to-left)**, for the organization it serves. The screenshots are shown **in English**: the screenshot script translates the pages ([`scripts/demo/english.json`](scripts/demo/english.json)).
+> They use **fictional demo data** on a local stack (`npm run screenshots`). No production or organization data.
 
 **Employees (no login)**
 
@@ -52,7 +53,7 @@ It replaces a Google Form + spreadsheet workflow with a real ticket lifecycle:
 
 ### For technicians
 - **Automatic routing:** every request type maps to a team (`category_routing` table). Managers change it on the **Users & teams** screen, with no redeploy
-- **Team queues:** "פניות פתוחות צוות Bolt / Cliff / כל הצוותים". Each technician lands on their own team's queue, with these columns: last update, status, opened, room, floor, phone, name, description, request type, ticket ID, latest note, team, assignee
+- **Team queues:** "Open tickets – Team Bolt / Team Cliff / All teams". Each technician lands on their own team's queue, with these columns: last update, status, opened, room, floor, phone, name, description, request type, ticket ID, latest note, team, assignee
 - **Transfer between teams** with a **mandatory note**. The ticket returns to the new team's unassigned queue and that team gets an e-mail
 - **Cancel** with a **mandatory reason**, which is e-mailed to the requester
 - Status, urgency (set by IT during triage) and assignee (limited to the handling team), plus internal notes vs. public replies
@@ -153,7 +154,8 @@ npm run seed                # test logins + handlers + sample tickets (local URL
 
 To regenerate the README screenshots: `npm run build && npm start`, then `npm run screenshots` in another terminal.
 It loads fictional demo tickets ([`scripts/demo/demo-data.sql`](scripts/demo/demo-data.sql), **replaces all local tickets**),
-refuses anything but a local stack, and writes `docs/screenshots/*.png` with Playwright.
+refuses anything but a local stack, and writes `docs/screenshots/` with Playwright. The pages are translated to English in the
+screenshot browser only; the run stops if any Hebrew text is left (add the missing phrase to `scripts/demo/english.json`).
 
 ## Tests & CI
 
@@ -216,5 +218,5 @@ src/
   proxy.ts                                  # guards /admin/*
 supabase/migrations/                        # schema, routing, RLS, triggers, storage
 scripts/add-technician.mjs                  # bootstrap the first manager (CLI)
-scripts/demo/                               # fictional demo data + README screenshot generator
+scripts/demo/                               # fictional demo data + README screenshot generator (English)
 ```
